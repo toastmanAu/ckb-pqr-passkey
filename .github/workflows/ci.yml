@@ -1,0 +1,54 @@
+# Every third-party action is pinned to a full commit SHA (tag in the comment).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml pins 1.95.0 and both targets; rustup installs it on first use.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Build test and testnet binaries
+        run: |
+          scripts/build-contracts.sh test 7e577e577e577e577e577e577e577e577e577e577e577e577e577e577e577e57
+          scripts/build-contracts.sh testnet 10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606
+      - name: Release binaries match the recorded checksums and contain no fixture
+        run: |
+          diff build/testnet/SHA256SUMS deploy/testnet-binaries.SHA256SUMS
+          diff build/testnet/SHA512SUMS deploy/testnet-binaries.SHA512SUMS
+          ! grep -l QA_TEST_FIXTURE_FORGEABLE build/testnet/*
+          test ! -e build/testnet/verifier-fixture
+      - name: Host tests (protocol rules, vectors, model, fuzz, WASM API)
+        run: cargo test --locked -p qa-host -p qa-protocol -p qa-wasm
+      - name: CKB-VM tests
+        run: cargo test --locked --release -p qa-vm-tests
+      - name: NIST ACVP vectors
+        run: scripts/fetch-acvp.sh && cargo test --locked --release -p qa-host --test acvp -- --ignored
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.0.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cargo install --locked wasm-pack --version 0.13.1
+      - run: scripts/build-wasm.sh
+      - run: pnpm --filter @ckb-quantum-account/sdk typecheck
+      - name: Full-node tests (ckb v0.210.0 dev chain) including the SDK end to end
+        run: scripts/fetch-ckb.sh && scripts/devnet-tests.sh --test-threads=1

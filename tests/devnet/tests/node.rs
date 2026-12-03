@@ -4,6 +4,7 @@ use ckb_testtool::ckb_types::{prelude::*, H256};
 use qa_host::{keys::Key, spec::StateSpec};
 use qa_devnet_tests::*;
 use qa_protocol::{consts::*, transcript::recovery_commitment, Error};
+use serde_json::{json, Value};
 use qa_vm_tests::{dual_policies, Account, OPS_NO_RECOVERY, OPS_RECOVERY};
 
 /// `max_tx_verify_cycles` in the stock v0.210.0 dev/testnet ckb.toml.
@@ -236,4 +237,77 @@ fn typescript_sdk_end_to_end() {
         .expect("run vitest");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(status.success(), "SDK end-to-end run failed");
+}
+
+/// The deployment tool (packages/account-sdk/scripts/deploy.mjs) against a real node:
+/// dry run sends nothing; a broadcast run leaves live code cells that match its manifest.
+#[test]
+#[ignore = "needs a ckb node and node.js: scripts/devnet-tests.sh"]
+fn deploy_tool_on_a_real_node() {
+    let mut chain = Chain::start(&["account-kernel"]);
+    chain.mine(30);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::temp_dir().join(format!("qa-deploy-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("manifest.json");
+    let run = |extra: &[&str], lock: &str| {
+        let mut args = vec![
+            "packages/account-sdk/scripts/deploy.mjs", "--build", "build/devnet", "--rpc", chain.url(),
+            "--lock", lock, "--devnet-secp-dep",
+        ];
+        let dep = chain.secp_dep_tx_hash();
+        args.push(&dep);
+        args.extend(["--devnet-mine", "1", "--out", out.to_str().unwrap()]);
+        args.extend(extra);
+        std::process::Command::new("node")
+            .current_dir(&root)
+            .args(&args)
+            .env("QA_DEPLOY_KEY", chain.funder_key_hex())
+            .output()
+            .expect("run node")
+    };
+
+    let tip = chain.rpc("get_tip_block_number", json!([])).unwrap();
+    let dry = run(&[], "burn");
+    assert!(dry.status.success(), "{}", String::from_utf8_lossy(&dry.stderr));
+    assert!(String::from_utf8_lossy(&dry.stdout).contains("dry run: nothing was sent"));
+    assert!(!out.exists(), "a dry run must not write a manifest");
+    assert_eq!(chain.rpc("get_tip_block_number", json!([])).unwrap(), tip);
+    let pool = chain.rpc("tx_pool_info", json!([])).unwrap();
+    assert_eq!(pool["pending"], "0x0");
+
+    // The forgeable fixture is in build/devnet; the tool must refuse to deploy it.
+    let fixture = run(&["--only", "account-kernel,verifier-fixture", "--broadcast"], "burn");
+    assert!(!fixture.status.success());
+    assert!(String::from_utf8_lossy(&fixture.stderr).contains("forgeable test fixture"));
+
+    // `--set all` takes every binary of the build directory, fixture included: refused too.
+    assert!(!run(&["--set", "all", "--broadcast"], "burn").status.success());
+    let names: Vec<String> = std::fs::read_to_string(root.join("build/devnet/SHA256SUMS"))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.split_whitespace().last().map(str::to_string))
+        .filter(|n| n != "verifier-fixture")
+        .collect();
+    let live = run(&["--only", &names.join(","), "--broadcast"], "burn");
+    assert!(live.status.success(), "{}", String::from_utf8_lossy(&live.stderr));
+    println!("{}", String::from_utf8_lossy(&live.stdout));
+    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!(manifest["status"], "LIVE");
+    assert_eq!(manifest["verifiers"].as_array().unwrap().len(), 15);
+    let mut cells = vec![manifest["kernel"].clone()];
+    cells.extend(manifest["verifiers"].as_array().unwrap().iter().cloned());
+    for cell in cells {
+        let name = cell["name"].as_str().unwrap();
+        let bytes = std::fs::read(root.join("build/devnet").join(name)).unwrap();
+        let live = chain.rpc(
+            "get_live_cell",
+            json!([{ "tx_hash": cell["out_point"]["tx_hash"], "index": format!("{:#x}", cell["out_point"]["index"].as_u64().unwrap()) }, true]),
+        ).unwrap();
+        assert_eq!(live["status"], "live", "{name}");
+        assert_eq!(live["cell"]["data"]["content"].as_str().unwrap(), format!("0x{}", hex::encode(&bytes)), "{name}");
+        // Burned: the lock is secp256k1 with an all-zero key hash.
+        assert_eq!(live["cell"]["output"]["lock"]["args"], format!("0x{}", "00".repeat(20)), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
