@@ -83,9 +83,12 @@ export function buildMigrationReceipt(
   return { schema: RECEIPT_SCHEMA, ...rest, complete, exportedAt: (now ?? new Date()).toISOString() };
 }
 
-/** Confirmations of a block at a given tip (inclusive of the block itself). */
+/**
+ * Confirmations of a block at a given tip (inclusive of the block itself). `null` when
+ * either is unknown or the tip is older than the block (a stale tip is not "0").
+ */
 export function confirmations(blockNumber: string | bigint | null | undefined, tip: string | bigint | null | undefined): number | null {
   if (blockNumber == null || tip == null) return null;
   const n = BigInt(tip) - BigInt(blockNumber) + 1n;
-  return n < 0n ? 0 : Number(n);
+  return n < 1n ? null : Number(n);
 }

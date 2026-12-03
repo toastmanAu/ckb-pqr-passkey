@@ -16,24 +16,33 @@ use qa_protocol::{
 };
 use sha2::{Digest, Sha512};
 
-/// Dep indices whose SHA-512 was already checked in this invocation.
-#[derive(Default)]
+/// Code cells fully checked in this invocation: dep index plus BOTH commitments that
+/// were verified against it. A hit requires both to match, so an entry that names the
+/// same CKB data hash with a different SHA-512 is never served from the cache.
 pub struct CodeCache {
-    verified: [(usize, [u8; 32]); MAX_AUTHENTICATORS],
+    verified: [(usize, [u8; 32], [u8; 64]); MAX_AUTHENTICATORS],
     len: usize,
 }
 
+impl Default for CodeCache {
+    fn default() -> Self {
+        CodeCache { verified: [(0, [0; 32], [0; 64]); MAX_AUTHENTICATORS], len: 0 }
+    }
+}
+
 impl CodeCache {
-    fn get(&self, data_hash: &[u8]) -> Option<usize> {
+    fn get(&self, data_hash: &[u8], sha512: &[u8]) -> Option<usize> {
         self.verified[..self.len]
             .iter()
-            .find(|(_, h)| h == data_hash)
-            .map(|(i, _)| *i)
+            .find(|(_, h, s)| h[..] == *data_hash && s[..] == *sha512)
+            .map(|(i, _, _)| *i)
     }
-    fn put(&mut self, index: usize, data_hash: &[u8]) {
-        if self.len < MAX_AUTHENTICATORS {
+    /// A full cache only costs a repeated check; nothing is ever assumed verified.
+    fn put(&mut self, index: usize, data_hash: &[u8], sha512: &[u8; 64]) {
+        if self.len < MAX_AUTHENTICATORS && data_hash.len() == 32 {
             self.verified[self.len].0 = index;
             self.verified[self.len].1.copy_from_slice(data_hash);
+            self.verified[self.len].2 = *sha512;
             self.len += 1;
         }
     }
@@ -42,7 +51,7 @@ impl CodeCache {
 /// Scan resolved CELL_DEP by actual cell data hash. Exactly one match is required;
 /// its full bytes must also hash to the committed SHA-512.
 fn resolve_code(entry: &Entry<'_>, cache: &mut CodeCache) -> Result<usize> {
-    if let Some(i) = cache.get(entry.code_data_hash) {
+    if let Some(i) = cache.get(entry.code_data_hash, entry.code_sha512) {
         return Ok(i);
     }
     let mut found: Option<usize> = None;
@@ -84,7 +93,7 @@ fn resolve_code(entry: &Entry<'_>, cache: &mut CodeCache) -> Result<usize> {
     if digest[..] != *entry.code_sha512 {
         return Err(Error::VerifierCodeHash);
     }
-    cache.put(index, entry.code_data_hash);
+    cache.put(index, entry.code_data_hash, &digest);
     Ok(index)
 }
 
