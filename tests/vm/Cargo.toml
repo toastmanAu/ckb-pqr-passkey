@@ -11,3 +11,10 @@ ckb-testtool.workspace = true
 qa-host = { path = "../../crates/host" }
 qa-protocol = { path = "../../crates/protocol" }
 hex.workspace = true
+
+[dev-dependencies]
+# Independent FIPS 204 / FIPS 205 implementations (IntegrityChain), used only to SIGN in
+# tests so the on-chain RustCrypto verifiers are checked against a second code base.
+fips204 = "=0.5.0"
+fips205 = "=0.5.0"
+serde_json.workspace = true
