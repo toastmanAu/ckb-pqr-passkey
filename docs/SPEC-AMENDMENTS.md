@@ -14,6 +14,12 @@ and notes that other lock groups commit to it. Measured on a v0.210.0 node: the 
 buffer and fails with its own error -22 on anything larger. A four-key dual-PQ creation
 (ML-DSA-65 ×2, SLH-DSA-SHA2-192s ×2) is about 43 KB and is refused by the fee payer's
 lock before the kernel's verdict matters.
+- Mechanism: `sighash_all` hashes its own group's witnesses and every witness at an
+  index at or beyond the input count. It does not load witnesses of other lock groups,
+  which is why a 44.8 KB account witness at input index 0 is accepted next to a secp
+  fee input (policy upgrade and recovery finalize, measured).
+- Possible spec change: carry creation proofs somewhere a co-signing lock does not hash.
+  Not done here; it would change the creation transcript.
 - Consequence: with an ordinary fee wallet, an account is created with proofs totalling
   at most 32 KiB (the default two-key account is 21.5 KB) and further authenticators are
   added by POLICY_UPGRADE, whose proofs sit inside the account's own witness.
