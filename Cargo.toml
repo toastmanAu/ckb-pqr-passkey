@@ -8,7 +8,7 @@ members = [
   "contracts/verifier-mldsa",
   "contracts/verifier-slhdsa",
   "contracts/verifier-fixture",
-  "tests/vm",
+  "tests/vm", "tests/devnet",
 ]
 
 [workspace.package]
