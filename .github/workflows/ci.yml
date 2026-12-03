@@ -28,6 +28,8 @@ jobs:
           test ! -e build/testnet/verifier-fixture
       - name: Host tests (protocol rules, vectors, model, fuzz, WASM API)
         run: cargo test --locked -p qa-host -p qa-protocol -p qa-wasm
+      - name: Independent transcript check and policy model
+        run: python3 -I vectors/check_transcript.py && python3 -I formal/policy_model.py
       - name: CKB-VM tests
         run: cargo test --locked --release -p qa-vm-tests
       - name: NIST ACVP vectors
