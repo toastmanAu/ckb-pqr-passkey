@@ -3,3 +3,8 @@ export * from "./types.js";
 export * from "./manifest.js";
 export * from "./chain.js";
 export * from "./tx.js";
+export * from "./labels.js";
+export * from "./transcript.js";
+export * from "./history.js";
+export * from "./inspect.js";
+export * from "./receipt.js";
