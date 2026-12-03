@@ -111,3 +111,55 @@ finalize, fast and SHAKE suites on a node, anything on public testnet.
 real node (`packages/account-sdk/e2e/devnet.e2e.ts`). Deterministic vectors
 `vectors/v0.8.1/transcript.json` with an independent Python recomputation.
 Missing: "valid actual testnet transactions" (nothing is on testnet).
+
+**D02 PARTIAL (local dev chain only).** In a real browser (Playwright, Chromium,
+`apps/web-demo/e2e/wallet.spec.ts`, run by `scripts/web-e2e.sh`): vault creation,
+two keys generated locally, creation gated on an exported backup and on funding,
+CREATE with the 695 CKB state capacity shown before approval, deposit, SPEND with both
+post-quantum keys, ROTATE, lock, wrong-password refusal, restore of the encrypted
+backup in a fresh browser context showing the rotated account. Zero console errors
+under the production CSP shape. The production build is checked for devnet paths, key
+references, loopback addresses, source maps, analytics and CDNs
+(`apps/web-demo/scripts/check-dist.mjs`).
+Missing: all of it on public testnet; the recovery wizard, fee-wallet send, QR and
+"send everything" paths have no browser test; no telemetry audit beyond the dist check.
+
+**D03 NOT VERIFIED.** The migration lab route exists and its SDK steps (upgrade one key
+per transaction to ML-DSA-87 then SLH-DSA-SHA2-256s, spend under the upgraded policy,
+receipt building) pass against a real node in `apps/web-demo/tests/devnet`. The lab UI
+itself has never been driven in a browser. F0/F1 classical stages are absent because no
+P-256 verifier exists (C03), so the lab starts at a PQ account, not a legacy one.
+Verifier replacement has never run: no second build of one algorithm is deployed.
+
+## Gate E: public application
+
+**E01 PARTIAL.** Static hash-routed app; every route renders on desktop and a Pixel 7
+viewport without console errors or horizontal overflow (`e2e/shell.spec.ts`).
+Not done: physical mobile devices, Safari/Firefox, an accessibility audit, keyboard-only
+run, browser tests of the public account and inspector views.
+
+**E02 PARTIAL.** The app hashes the kernel and every listed verifier from the chain
+before enabling anything, and the production build with the UNDEPLOYED manifest is
+read-only (browser test). No mainnet switch exists. Not tested in a browser: RPC
+failover, custom RPC, CORS against public testnet endpoints.
+
+**E03 PARTIAL.** Lab negative demos are local protocol-core checks and are labelled as
+such, not as node results; no forgeable verifier is in the release set (the deploy tool
+refuses it); benchmark and inventory panels show the measured dev-chain figures. Not
+browser-tested.
+
+**E04 PARTIAL.** Contract build reproducible across two paths on one machine; CI pinned
+by commit SHA; dependencies pinned exactly. Not done: a second host, an offline bundle,
+release signing, host migration test. CI has never run (nothing is pushed).
+
+## Gate F: release
+
+**F01 NOT DONE.** Nothing is deployed to testnet and there is no public URL.
+`deploy/testnet.json` says UNDEPLOYED_DO_NOT_USE. To deploy:
+`QA_DEPLOY_KEY=<funded testnet key> node packages/account-sdk/scripts/deploy.mjs
+--build build/testnet --rpc https://testnet.ckb.dev --lock burn` (dry run; add
+`--broadcast`). Default set needs about 203,000 testnet CKB.
+
+**F02 NOT DONE.** No external audit. One internal adversarial review of the kernel
+(2026-12-04) found a code-cache defect, fixed with regression tests in
+`tests/vm/tests/review.rs`; its other findings are R15 to R17 in `docs/RISKS.md`.

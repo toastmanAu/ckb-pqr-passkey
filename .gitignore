@@ -13,3 +13,6 @@ packages/account-sdk/wasm/
 *.tsbuildinfo
 build/
 dist-devnet/
+.playwright-mcp/
+test-results/
+playwright-report/

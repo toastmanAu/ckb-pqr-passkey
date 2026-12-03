@@ -1,0 +1,14 @@
+{
+  "source": "measured on local dev chain (CKB v0.210.0)",
+  "note": "Approximate figures from the SDK's end-to-end run against a local full node with the default profile (ML-DSA-65 AND SLH-DSA-SHA2-192s). They are not testnet measurements.",
+  "poolCycleLimit": 70000000,
+  "feeWalletWitnessLimitBytes": 32768,
+  "stateCell": { "stateBytes": 554, "cellOverheadBytes": 141, "occupiedCkb": 695 },
+  "operations": [
+    { "name": "Create account (2 enrollment proofs)", "proofs": 2, "approxBytes": 22800, "approxCycles": 30000000 },
+    { "name": "Spend (2 authorization proofs)", "proofs": 2, "approxBytes": 22000, "approxCycles": 27900000 },
+    { "name": "Rotate the ML-DSA key (2 + 1 proofs)", "proofs": 3, "approxBytes": 28100, "approxCycles": 36000000 },
+    { "name": "Rotate the SLH-DSA key (2 + 1 proofs)", "proofs": 3, "approxBytes": 39000, "approxCycles": 46000000 },
+    { "name": "Four-proof operation (enable recovery, finalize)", "proofs": 4, "approxBytes": 44800, "approxCycles": 52000000 }
+  ]
+}
