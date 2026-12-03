@@ -1,0 +1,19 @@
+[package]
+name = "qa-wasm"
+description = "Browser bindings for CKB Quantum Account: shared wire logic, transcripts and PQ signing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+qa-host = { path = "../host" }
+qa-protocol = { path = "../protocol" }
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.100"

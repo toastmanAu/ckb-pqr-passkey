@@ -254,3 +254,63 @@ impl Key {
         }
     }
 }
+
+fn mldsa_verify<P: MlDsaParams>(pk: &[u8], sig: &[u8], digest: &Digest64) -> bool {
+    let (Ok(pk), Ok(sig)) = (
+        ml_dsa::EncodedVerifyingKey::<P>::try_from(pk),
+        ml_dsa::EncodedSignature::<P>::try_from(sig),
+    ) else {
+        return false;
+    };
+    let Some(sig) = ml_dsa::Signature::<P>::decode(&sig) else {
+        return false;
+    };
+    ml_dsa::VerifyingKey::<P>::decode(&pk).verify_with_context(digest, &[], &sig)
+}
+
+fn slh_verify<P: ParameterSet>(pk: &[u8], sig: &[u8], digest: &Digest64) -> Result<bool, KeyError> {
+    let (Ok(key), Ok(sig)) = (
+        slh_dsa::VerifyingKey::<P>::try_from(pk),
+        slh_dsa::Signature::<P>::try_from(sig),
+    ) else {
+        return Ok(false);
+    };
+    Ok(key.try_verify_with_context(digest, &[], &sig).is_ok())
+}
+
+/// Host-side check of one proof against an on-chain entry's public data, mirroring the
+/// on-chain adapters (same libraries, same pure-mode / empty-context calls). For
+/// wallets and benchmarks; consensus is decided only by the deployed adapters.
+pub fn verify_proof(
+    algorithm: u32,
+    key_material: &[u8],
+    aux: &[u8],
+    digest: &Digest64,
+    proof: &[u8],
+) -> Result<bool, KeyError> {
+    match algorithm {
+        ALG_MLDSA44 | ALG_MLDSA65 | ALG_MLDSA87 => {
+            let Ok(p) = qa_protocol::proofs::parse_mldsa_proof(algorithm, proof) else {
+                return Ok(false);
+            };
+            if key_commitment(algorithm, p.public_key)[..] != *key_material {
+                return Ok(false);
+            }
+            Ok(match algorithm {
+                ALG_MLDSA44 => mldsa_verify::<MlDsa44>(p.public_key, p.signature, digest),
+                ALG_MLDSA65 => mldsa_verify::<MlDsa65>(p.public_key, p.signature, digest),
+                _ => mldsa_verify::<MlDsa87>(p.public_key, p.signature, digest),
+            })
+        }
+        ALG_SLHDSA => {
+            let [suite, 0] = *aux else {
+                return Ok(false);
+            };
+            let Ok(sig) = qa_protocol::proofs::parse_slh_proof(suite, proof) else {
+                return Ok(false);
+            };
+            slh_dispatch!(suite, slh_verify, key_material, sig, digest)
+        }
+        _ => Err(KeyError::UnsupportedAlgorithm),
+    }
+}

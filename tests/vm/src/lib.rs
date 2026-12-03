@@ -16,6 +16,7 @@ use ckb_testtool::{
     context::Context,
 };
 use qa_host::{
+    account::{self, Identity, TxView},
     keys::Key,
     spec::{witness_args, witness_bytes, CodeRef, EntrySpec, PolicySpec, StateSpec},
     transcript::{authorization_root, creation_root, TxWitnesses},
@@ -621,16 +622,32 @@ pub struct Signer {
 }
 
 impl Signer {
-    /// Scripts and identity for an account created by `first_input` at `output_index`.
-    pub fn identity(&self, first_input: &CellInput, output_index: u64) -> (Script, Script, [u8; 32]) {
-        let cid = creation_id(first_input.as_slice(), output_index).unwrap();
-        let type_bytes = state_type_script(&self.kernel_hash, &cid).unwrap();
-        let account_id = h256(&[&type_bytes]);
-        let lock_bytes = account_lock_script(&self.kernel_hash, &account_id).unwrap();
-        (script_from(&type_bytes), script_from(&lock_bytes), account_id)
+    fn id(account: &Account) -> Identity {
+        Identity {
+            type_script: account.type_script.as_slice().to_vec(),
+            lock_script: account.lock.as_slice().to_vec(),
+            account_id: account.account_id,
+        }
     }
 
-    /// Creation envelope: every slot proves possession over the creation root.
+    fn keys<'a>(entries: &'a [EntrySpec], slots: &[u16]) -> Vec<(u16, &'a Key)> {
+        slots
+            .iter()
+            .map(|slot| {
+                let e = entries.iter().find(|e| e.slot == *slot).expect("signer slot exists");
+                (*slot, &e.key)
+            })
+            .collect()
+    }
+
+    /// Scripts and identity for an account created by `first_input` at `output_index`.
+    pub fn identity(&self, first_input: &CellInput, output_index: u64) -> (Script, Script, [u8; 32]) {
+        let id = Identity::derive(&self.kernel_hash, first_input.as_slice(), output_index).unwrap();
+        (script_from(&id.type_script), script_from(&id.lock_script), id.account_id)
+    }
+
+    /// Creation envelope: every slot of `entries` proves possession over the creation root.
+    #[allow(clippy::too_many_arguments)]
     pub fn genesis_envelope(
         &self,
         tx: &TransactionView,
@@ -641,30 +658,13 @@ impl Signer {
         output_index: u64,
         entries: &[EntrySpec],
     ) -> Vec<u8> {
-        let root = creation_root(
-            &AuthPrefix {
-                network: &self.network,
-                account_id,
-                lock_script: lock.as_slice(),
-                operation: OP_CREATE,
-                type_script: type_script.as_slice(),
-                sequence: 0,
-                state: &[],
-            },
-            &raw_tx(tx),
-            output_index,
-        )
-        .unwrap();
-        let proofs: Vec<(u16, Vec<u8>)> = entries
-            .iter()
-            .map(|e| {
-                let d =
-                    enrollment_digest(&self.network, account_id, &root, 0, state_bytes, e.slot)
-                        .unwrap();
-                (e.slot, e.key.prove(&d, true).unwrap())
-            })
-            .collect();
-        witness_bytes(OP_CREATE, 0, &[], &proofs)
+        let id = Identity {
+            type_script: type_script.as_slice().to_vec(),
+            lock_script: lock.as_slice().to_vec(),
+            account_id: *account_id,
+        };
+        let keys: Vec<(u16, &Key)> = entries.iter().map(|e| (e.slot, &e.key)).collect();
+        account::creation_envelope(&self.network, &id, &raw_tx(tx), state_bytes, output_index, &keys).unwrap()
     }
 
     /// Authorization root for `account`'s lock group over the witnesses currently in
@@ -678,78 +678,37 @@ impl Signer {
         successor_index: Option<u64>,
     ) -> Digest64 {
         let witnesses = witnesses_of(tx);
-        let n_inputs = tx.inputs().len();
-        let parts = TxWitnesses {
-            group: group
-                .iter()
-                .map(|&i| (i as u64, witnesses[i].as_slice()))
-                .collect(),
-            extra: (n_inputs..witnesses.len())
-                .map(|i| (i as u64, witnesses[i].as_slice()))
-                .collect(),
-        };
-        authorization_root(
-            &AuthPrefix {
-                network: &self.network,
-                account_id: &account.account_id,
-                lock_script: account.lock.as_slice(),
-                operation,
-                type_script: account.type_script.as_slice(),
-                sequence: account.spec.sequence,
-                state: &account.state_bytes,
-            },
-            &raw_tx(tx),
-            &parts,
-            successor_index,
+        let view = TxView { raw: &raw_tx(tx), witnesses: &witnesses, input_count: tx.inputs().len() };
+        account::auth_root(
+            &self.network, &Self::id(account), &account.state_bytes, operation, &view, group, successor_index,
         )
         .unwrap()
     }
 
     /// Sign the lock group of a SPEND and install the envelope.
-    pub fn sign_spend(
-        &self,
-        account: &Account,
-        tx: &TransactionView,
-        group: &[usize],
-        slots: &[u16],
-    ) -> TransactionView {
-        let root = self.auth_root(account, tx, OP_SPEND, group, None);
-        let envelope = witness_bytes(
-            OP_SPEND,
-            account.spec.sequence,
-            &Env::auth_proofs(account, &root, slots),
-            &[],
-        );
+    pub fn sign_spend(&self, account: &Account, tx: &TransactionView, group: &[usize], slots: &[u16]) -> TransactionView {
+        let witnesses = witnesses_of(tx);
+        let view = TxView { raw: &raw_tx(tx), witnesses: &witnesses, input_count: tx.inputs().len() };
+        let envelope = account::spend_envelope(
+            &self.network,
+            &Self::id(account),
+            &account.state_bytes,
+            &view,
+            group,
+            &Self::keys(&account.spec.entries, slots),
+        )
+        .unwrap();
         self.install_envelope(tx, group[0], &envelope)
     }
 
     /// Put `envelope` into the lock field of witness `index`, keeping its other fields.
-    pub fn install_envelope(
-        &self,
-        tx: &TransactionView,
-        index: usize,
-        envelope: &[u8],
-    ) -> TransactionView {
+    pub fn install_envelope(&self, tx: &TransactionView, index: usize, envelope: &[u8]) -> TransactionView {
         let current = witnesses_of(tx)[index].clone();
-        let view = qa_protocol::witness::WitnessArgsView::parse(&current).unwrap();
-        // tail = raw input_type || output_type fields; rebuild with the new lock.
-        let lock_field = [&(envelope.len() as u32).to_le_bytes()[..], envelope].concat();
-        let input_type_len = u32::from_le_bytes(view.stripped_prefix()[12..16].try_into().unwrap())
-            as usize
-            - 20;
-        let total = 16 + lock_field.len() + view.tail.len();
-        let mut w = Vec::with_capacity(total);
-        w.extend((total as u32).to_le_bytes());
-        w.extend(16u32.to_le_bytes());
-        w.extend((16 + lock_field.len() as u32).to_le_bytes());
-        w.extend((16 + (lock_field.len() + input_type_len) as u32).to_le_bytes());
-        w.extend(lock_field);
-        w.extend(view.tail);
-        set_witness(tx, index, w)
+        set_witness(tx, index, account::install_lock(&current, envelope).unwrap())
     }
 
-    /// Sign a transition: authorization by `auth_slots` of the current state,
-    /// enrollment by `enroll_slots` of `new_spec`.
+    /// Sign a transition (state at input 0, successor at output 0): authorization by
+    /// `auth_slots` of the current state, enrollment by `enroll_slots` of `new_spec`.
     #[allow(clippy::too_many_arguments)]
     pub fn sign_transition(
         &self,
@@ -761,33 +720,21 @@ impl Signer {
         auth_slots: &[u16],
         enroll_slots: &[u16],
     ) -> TransactionView {
-        let root = self.auth_root(account, tx, operation, &[0], Some(0));
-        let enroll: Vec<(u16, Vec<u8>)> = enroll_slots
-            .iter()
-            .map(|slot| {
-                let e = new_spec
-                    .entries
-                    .iter()
-                    .find(|e| e.slot == *slot)
-                    .expect("enrolling slot exists in successor");
-                let d = enrollment_digest(
-                    &self.network,
-                    &account.account_id,
-                    &root,
-                    new_spec.sequence,
-                    new_state,
-                    *slot,
-                )
-                .unwrap();
-                (*slot, e.key.prove(&d, true).unwrap())
-            })
-            .collect();
-        let envelope = witness_bytes(
+        let witnesses = witnesses_of(tx);
+        let view = TxView { raw: &raw_tx(tx), witnesses: &witnesses, input_count: tx.inputs().len() };
+        let envelope = account::transition_envelope(
+            &self.network,
+            &Self::id(account),
+            &account.state_bytes,
             operation,
-            account.spec.sequence,
-            &Env::auth_proofs(account, &root, auth_slots),
-            &enroll,
-        );
+            new_state,
+            0,
+            &view,
+            &[0],
+            &Self::keys(&account.spec.entries, auth_slots),
+            &Self::keys(&new_spec.entries, enroll_slots),
+        )
+        .unwrap();
         self.install_envelope(tx, 0, &envelope)
     }
 }

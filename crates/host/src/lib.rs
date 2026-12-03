@@ -2,6 +2,7 @@
 //! transcripts. Builders deliberately do NOT validate, so tests can produce invalid
 //! encodings; validation is always `qa_protocol::state::State::parse`.
 
+pub mod account;
 pub mod keys;
 pub mod spec;
 pub mod transcript;

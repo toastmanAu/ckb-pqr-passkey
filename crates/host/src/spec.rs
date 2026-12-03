@@ -18,6 +18,45 @@ impl CodeRef {
     }
 }
 
+/// One authenticator entry as it appears on chain: public data only.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryPublic {
+    pub slot: u16,
+    pub weight: u16,
+    pub capabilities: u16,
+    pub algorithm: u32,
+    pub family: u16,
+    pub profile: u16,
+    pub key_mode: u8,
+    pub key_material: Vec<u8>,
+    pub aux: Vec<u8>,
+    pub code: CodeRef,
+}
+
+impl EntryPublic {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let (key, aux) = (&self.key_material, &self.aux);
+        let mut b = Vec::with_capacity(ENTRY_HEADER_LEN + key.len() + aux.len());
+        b.extend(((ENTRY_HEADER_LEN + key.len() + aux.len()) as u32).to_le_bytes());
+        b.extend(self.slot.to_le_bytes());
+        b.extend(self.weight.to_le_bytes());
+        b.extend(self.algorithm.to_le_bytes());
+        b.extend(self.family.to_le_bytes());
+        b.extend(self.profile.to_le_bytes());
+        b.extend(self.capabilities.to_le_bytes());
+        b.push(self.key_mode);
+        b.push(ABI_VERSION);
+        b.extend((key.len() as u16).to_le_bytes());
+        b.extend((aux.len() as u16).to_le_bytes());
+        b.extend(self.code.data_hash);
+        b.extend(self.code.sha512);
+        b.extend(key);
+        b.extend(aux);
+        b
+    }
+}
+
+/// An entry together with the key that controls it (tests and wallets).
 #[derive(Clone, Debug)]
 pub struct EntrySpec {
     pub slot: u16,
@@ -28,26 +67,23 @@ pub struct EntrySpec {
 }
 
 impl EntrySpec {
+    pub fn public(&self) -> EntryPublic {
+        EntryPublic {
+            slot: self.slot,
+            weight: self.weight,
+            capabilities: self.capabilities,
+            algorithm: self.key.algorithm(),
+            family: self.key.family(),
+            profile: self.key.profile(),
+            key_mode: self.key.key_mode(),
+            key_material: self.key.key_material(),
+            aux: self.key.aux(),
+            code: self.code.clone(),
+        }
+    }
+
     pub fn to_bytes(&self) -> Vec<u8> {
-        let key = self.key.key_material();
-        let aux = self.key.aux();
-        let mut b = Vec::with_capacity(ENTRY_HEADER_LEN + key.len() + aux.len());
-        b.extend(((ENTRY_HEADER_LEN + key.len() + aux.len()) as u32).to_le_bytes());
-        b.extend(self.slot.to_le_bytes());
-        b.extend(self.weight.to_le_bytes());
-        b.extend(self.key.algorithm().to_le_bytes());
-        b.extend(self.key.family().to_le_bytes());
-        b.extend(self.key.profile().to_le_bytes());
-        b.extend(self.capabilities.to_le_bytes());
-        b.push(self.key.key_mode());
-        b.push(ABI_VERSION);
-        b.extend((key.len() as u16).to_le_bytes());
-        b.extend((aux.len() as u16).to_le_bytes());
-        b.extend(self.code.data_hash);
-        b.extend(self.code.sha512);
-        b.extend(key);
-        b.extend(aux);
-        b
+        self.public().to_bytes()
     }
 }
 
@@ -80,19 +116,20 @@ impl PolicySpec {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct StateSpec {
+/// A whole state as it appears on chain: public data only.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatePublic {
     pub sequence: u64,
     /// Some(delay) enables recovery.
     pub recovery_delay: Option<u64>,
     pub floor_min_pq: u16,
-    pub entries: Vec<EntrySpec>,
+    pub entries: Vec<EntryPublic>,
     pub policies: Vec<PolicySpec>,
     /// Some(commitment) makes the state PENDING.
     pub pending_commitment: Option<[u8; 64]>,
 }
 
-impl StateSpec {
+impl StatePublic {
     pub fn enabled_mask(&self) -> u32 {
         if self.recovery_delay.is_some() {
             MASK_RECOVERY
@@ -151,6 +188,40 @@ impl StateSpec {
         b.extend(policies);
         b.extend(pending);
         b
+    }
+}
+
+/// A state together with the keys that control its entries (tests and wallets).
+#[derive(Clone, Debug)]
+pub struct StateSpec {
+    pub sequence: u64,
+    /// Some(delay) enables recovery.
+    pub recovery_delay: Option<u64>,
+    pub floor_min_pq: u16,
+    pub entries: Vec<EntrySpec>,
+    pub policies: Vec<PolicySpec>,
+    /// Some(commitment) makes the state PENDING.
+    pub pending_commitment: Option<[u8; 64]>,
+}
+
+impl StateSpec {
+    pub fn public(&self) -> StatePublic {
+        StatePublic {
+            sequence: self.sequence,
+            recovery_delay: self.recovery_delay,
+            floor_min_pq: self.floor_min_pq,
+            entries: self.entries.iter().map(EntrySpec::public).collect(),
+            policies: self.policies.clone(),
+            pending_commitment: self.pending_commitment,
+        }
+    }
+
+    pub fn enabled_mask(&self) -> u32 {
+        self.public().enabled_mask()
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        self.public().to_bytes()
     }
 
     /// Same configuration with a different sequence, ACTIVE.

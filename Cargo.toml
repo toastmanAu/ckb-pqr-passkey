@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "crates/protocol",
   "crates/host",
+  "crates/wasm",
   "contracts/account-kernel",
   "crates/verifier-rt",
   "contracts/verifier-mldsa",
