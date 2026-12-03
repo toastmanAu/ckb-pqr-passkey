@@ -1,9 +1,9 @@
-PROBE spend cycles [1610907, 9494321]; code hashing ~39.4 cycles/byte
-fixture genesis cycles: 1686021
-fixture spend (1 input) cycles: 1610907
-fixture spend (3 inputs) cycles: 1632721
-fixture rotate cycles: 1933876
-BENCH balanced 65/192s: create cycles=27581962 tx_bytes=22854 | spend cycles=27718059 tx_bytes=22140
-BENCH compact 65/128s: create cycles=21166440 tx_bytes=14470 | spend cycles=22067220 tx_bytes=13772
-BENCH high 87/256s: create cycles=38671559 tx_bytes=38396 | spend cycles=37814149 tx_bytes=37666
-16-proof fixture spend cycles: 4132870
+PROBE spend cycles [1612863, 9496469]; code hashing ~39.4 cycles/byte
+fixture genesis cycles: 1688041
+fixture spend (1 input) cycles: 1612863
+fixture spend (3 inputs) cycles: 1634677
+fixture rotate cycles: 1936891
+BENCH balanced 65/192s: create cycles=27442987 tx_bytes=22854 | spend cycles=27930393 tx_bytes=22140
+BENCH compact 65/128s: create cycles=21934694 tx_bytes=14470 | spend cycles=21998152 tx_bytes=13772
+BENCH high 87/256s: create cycles=37676735 tx_bytes=38396 | spend cycles=38456058 tx_bytes=37666
+16-proof fixture spend cycles: 4148588

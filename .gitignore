@@ -12,3 +12,4 @@ tests/node/.devnet/
 packages/account-sdk/wasm/
 *.tsbuildinfo
 build/
+dist-devnet/
