@@ -1,0 +1,11 @@
+[package]
+name = "verifier-fixture"
+description = "TEST ONLY forgeable verifier. Never deploy, never list in a release manifest."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+qa-protocol = { path = "../../crates/protocol" }
+qa-verifier-rt = { path = "../../crates/verifier-rt" }

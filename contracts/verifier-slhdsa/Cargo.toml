@@ -1,0 +1,12 @@
+[package]
+name = "verifier-slhdsa"
+description = "ABI2 SLH-DSA (FIPS 205 pure, empty context) verifier adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+qa-protocol = { path = "../../crates/protocol" }
+qa-verifier-rt = { path = "../../crates/verifier-rt" }
+slh-dsa.workspace = true

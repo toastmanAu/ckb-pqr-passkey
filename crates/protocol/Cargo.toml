@@ -1,0 +1,13 @@
+[package]
+name = "qa-protocol"
+description = "CKB Quantum Account v0.8.1 candidate: bounded no_std wire parsers, transcripts and policy kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sha2.workspace = true
+blake2b-ref.workspace = true
+
+[dev-dependencies]
+hex.workspace = true

@@ -1,0 +1,130 @@
+{
+  "abi_request_bytes": 5434,
+  "files": {
+    "abi-request-STRUCTURAL.bin": {
+      "bytes": 5434,
+      "sha256": "0f834f13467b616a6006a5b7a35918c0d455d7415fedfec792ec7b7b92ecc135"
+    },
+    "negative-abi-offset-0.bin": {
+      "bytes": 5434,
+      "sha256": "e8e271a03a5d7132ef10bbdb5a7fb723afd7fec30096e6be6af887343adc21d5"
+    },
+    "negative-abi-offset-20.bin": {
+      "bytes": 5434,
+      "sha256": "78e50f236e0c0cf102f96342f6f47fc6ec87ea1b3cbb448e71f1b6d4174164c5"
+    },
+    "negative-abi-offset-32.bin": {
+      "bytes": 5434,
+      "sha256": "2c445be7e893c76c343c62b2ceec8084562845936e6f1d0df7be532b805b18ff"
+    },
+    "negative-abi-offset-36.bin": {
+      "bytes": 5434,
+      "sha256": "3becf140baeaada53a1e3e4a5a28475decd2e01e2bfbd4810715fea007021c0c"
+    },
+    "negative-abi-offset-4.bin": {
+      "bytes": 5434,
+      "sha256": "cfe63b5f325dd9a617fd3f64b016e48e9ed68ba3b1a61665b3b7b1269b9c75f7"
+    },
+    "negative-abi-offset-6.bin": {
+      "bytes": 5434,
+      "sha256": "cf83990375a64f4cdc65fd84453dac1b6f5dd75182c7ce8ce650468cb4c9091f"
+    },
+    "negative-abi-trailing.bin": {
+      "bytes": 5435,
+      "sha256": "625e384b4e57d069ed63a215995399168e6b245e59362f20840266dd691ad5a7"
+    },
+    "negative-abi-truncated.bin": {
+      "bytes": 5433,
+      "sha256": "00da6d2ad7ecbbc7385187c8b07c109753f4d762d715773e6e3e9be35b711945"
+    },
+    "negative-state-offset-0.bin": {
+      "bytes": 554,
+      "sha256": "7ced4525ea61966e81e7b11f0e7465160ac7d952e3d36c68fe2d935ed98aaee1"
+    },
+    "negative-state-offset-4.bin": {
+      "bytes": 554,
+      "sha256": "dc3302fbccb286fca3ac1be30b9ed058db06d193f9886304c1df2e26ee409179"
+    },
+    "negative-state-offset-40.bin": {
+      "bytes": 554,
+      "sha256": "4819cafec53bf275e5c484bd51146cde71641829559c441179385b92db7bf341"
+    },
+    "negative-state-offset-44.bin": {
+      "bytes": 554,
+      "sha256": "28767878b2ad6ea9763fd18e0f8691647a57ae7c884823c9aea1112f4277b878"
+    },
+    "negative-state-offset-56.bin": {
+      "bytes": 554,
+      "sha256": "bdeedac3bef5dd7f635804ed70666995e612af58fd57934b8d73e12645988eef"
+    },
+    "negative-state-offset-6.bin": {
+      "bytes": 554,
+      "sha256": "14aaf0cb9686fc8f153c807b6179726361d555c571e743d3bd77e967a073038a"
+    },
+    "negative-state-offset-76.bin": {
+      "bytes": 554,
+      "sha256": "da2ea70e4b50c4893893218a8d3b659c1449dd7a3c74f56feea9cb05f23f9ab8"
+    },
+    "negative-state-trailing.bin": {
+      "bytes": 555,
+      "sha256": "c3ab4cde43410b235f52a86d8105f3d798c567f49c02978fb285ca81ba0734be"
+    },
+    "negative-state-truncated.bin": {
+      "bytes": 553,
+      "sha256": "5eca6aca7085e36c512a38b5ce60e63eb6948ad1af421694685798a878fa68b0"
+    },
+    "negative-witness-offset-0.bin": {
+      "bytes": 21541,
+      "sha256": "9b9bac408aa7131c4184a1f8a85f8ffe35a03e88d572e6d72d6812bad2cfdd36"
+    },
+    "negative-witness-offset-16.bin": {
+      "bytes": 21541,
+      "sha256": "8e867ecf65dfef1156cb73ffc4d0d74997c058cd3b457512a9ee36c4dc566e3d"
+    },
+    "negative-witness-offset-28.bin": {
+      "bytes": 21541,
+      "sha256": "bf03424b5bc3e5472dd0ab97706fbf430a23e9d736c3bb20f59c549a8e71c1c1"
+    },
+    "negative-witness-offset-32.bin": {
+      "bytes": 21541,
+      "sha256": "2de567c57933a9298dff40f0db3981ae6d26e94d2e00f17436bc256d7461aeec"
+    },
+    "negative-witness-offset-34.bin": {
+      "bytes": 21541,
+      "sha256": "20d65defc5c87dc36b698bf0fcaefaf9c3215612a6ea5187d672a1d5d6adbaec"
+    },
+    "negative-witness-offset-4.bin": {
+      "bytes": 21541,
+      "sha256": "064d7bc130f0dc18b4e4365c32045946fb47a6f56c5b2da2972dd6de0425d731"
+    },
+    "negative-witness-offset-6.bin": {
+      "bytes": 21541,
+      "sha256": "28093ec3a3f1b409c071f7cd2c75e165031334ad190b6cccbfc09744e76f7858"
+    },
+    "negative-witness-trailing.bin": {
+      "bytes": 21542,
+      "sha256": "90d6599c34e758fbb33c5481a655e90e88200e5058fc79a7bcf767cf74e0e112"
+    },
+    "negative-witness-truncated.bin": {
+      "bytes": 21540,
+      "sha256": "85e3b694d54f0f5b3918e3267dc605119bd3dd8c6b03973368bcb98a2a190af7"
+    },
+    "state-balanced.bin": {
+      "bytes": 554,
+      "sha256": "b41b5cbf5319cf5d8571ca1ad0abc33f37faa834c4601eb7ab29d0e34edd6ec3"
+    },
+    "tlv-framing-example.bin": {
+      "bytes": 91,
+      "sha256": "9f466b6b494f06b3124db0bc1d09a6febf0ee1da2cc432e6455f057984545ea4"
+    },
+    "witness-spend-STRUCTURAL.bin": {
+      "bytes": 21541,
+      "sha256": "f30489b4f6d60a11bf6672c56c7630c433ee1be73119c12f1822ba937c1a11a3"
+    }
+  },
+  "occupied_capacity_ckb": 695,
+  "state_data_bytes": 554,
+  "tlv_example_sha512": "f194c4764eb5a2e102b9e96d160d41e37f905e5051c5640df5ec68e6687f81bf7cb97b1f24504d5dfe233de8d7f608b2e71fcbfc923b0bfd17c0372ed61aedd8",
+  "warning": "STRUCTURAL ONLY. Fake public keys, zero signatures, non-executable code references. Never deploy or authorize. No valid native transaction or cryptographic signature vector.",
+  "witness_payload_bytes": 21541
+}

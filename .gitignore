@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+*.zip
+handoff-v0.8.1/
+.remember/
+.claude/
+tests/node/.devnet/
+*.key
+*.secret
+.env

@@ -1,0 +1,15 @@
+[package]
+name = "qa-host"
+description = "Host-side builders, signers and in-memory transcripts for CKB Quantum Account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qa-protocol = { path = "../protocol" }
+ml-dsa = { workspace = true, features = ["alloc"] }
+slh-dsa = { version = "=0.2.0-rc.5" }
+sha2.workspace = true
+
+[dev-dependencies]
+hex.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "verifier-mldsa"
+description = "ABI2 ML-DSA (FIPS 204 pure, empty context) verifier adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+qa-protocol = { path = "../../crates/protocol" }
+qa-verifier-rt = { path = "../../crates/verifier-rt" }
+ml-dsa.workspace = true

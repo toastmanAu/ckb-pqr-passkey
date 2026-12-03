@@ -1,0 +1,13 @@
+[package]
+name = "qa-vm-tests"
+description = "Real CKB-VM tests of the Quantum Account kernel and verifiers (ckb-testtool)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+ckb-testtool.workspace = true
+qa-host = { path = "../../crates/host" }
+qa-protocol = { path = "../../crates/protocol" }
+hex.workspace = true

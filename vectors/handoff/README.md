@@ -1,0 +1,3 @@
+# Structural fixtures only
+
+The binary fixtures exercise state, witness, request and TLV framing, including explicit malformed mutations. The public keys are synthetic, signatures are zero-filled and executable commitments refer to non-executable fixture strings. They are not cryptographically valid or native CKB transaction vectors. Do not use these in release deployments. `manifest.json` records lengths and hashes for deterministic reproduction. Run `python3 tests/wire_vectors.py --check` from the package root. Real FIPS KATs, signed native CKB transaction vectors and independent Rust/TS comparisons are required from the implementation agent.

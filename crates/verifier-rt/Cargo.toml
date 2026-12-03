@@ -1,0 +1,10 @@
+[package]
+name = "qa-verifier-rt"
+description = "ABI2 child-side runtime shared by Quantum Account verifier adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+qa-protocol = { path = "../protocol" }
