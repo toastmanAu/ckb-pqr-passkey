@@ -5,7 +5,7 @@
 #![no_main]
 
 use ckb_std::{default_alloc, entry};
-use ml_dsa::{EncodedSignature, EncodedVerifyingKey, MlDsa44, MlDsa65, MlDsa87, MlDsaParams};
+use ml_dsa::{EncodedSignature, EncodedVerifyingKey, MlDsaParams};
 use ml_dsa::{Signature, VerifyingKey};
 use qa_protocol::{
     consts::*, proofs::parse_mldsa_proof, request::Request, transcript::key_commitment,
@@ -14,6 +14,9 @@ use qa_verifier_rt::{exit, read_request};
 
 default_alloc!(16384, 1048576, 64);
 entry!(program_entry);
+
+#[cfg(not(any(feature = "mldsa44", feature = "mldsa65", feature = "mldsa87")))]
+compile_error!("verifier-mldsa needs at least one parameter-set feature");
 
 fn verify_with<P: MlDsaParams>(pk: &[u8], sig: &[u8], digest: &[u8]) -> Result<(), i8> {
     let pk = EncodedVerifyingKey::<P>::try_from(pk).map_err(|_| exit::MALFORMED_KEY)?;
@@ -47,9 +50,13 @@ fn verify(bytes: &[u8]) -> Result<(), i8> {
         return Err(exit::KEY_MISMATCH);
     }
     match r.algorithm {
-        ALG_MLDSA44 => verify_with::<MlDsa44>(proof.public_key, proof.signature, r.digest),
-        ALG_MLDSA65 => verify_with::<MlDsa65>(proof.public_key, proof.signature, r.digest),
-        ALG_MLDSA87 => verify_with::<MlDsa87>(proof.public_key, proof.signature, r.digest),
+        #[cfg(feature = "mldsa44")]
+        ALG_MLDSA44 => verify_with::<ml_dsa::MlDsa44>(proof.public_key, proof.signature, r.digest),
+        #[cfg(feature = "mldsa65")]
+        ALG_MLDSA65 => verify_with::<ml_dsa::MlDsa65>(proof.public_key, proof.signature, r.digest),
+        #[cfg(feature = "mldsa87")]
+        ALG_MLDSA87 => verify_with::<ml_dsa::MlDsa87>(proof.public_key, proof.signature, r.digest),
+        // A parameter set this binary was not built for.
         _ => Err(exit::UNSUPPORTED_ALGORITHM),
     }
 }

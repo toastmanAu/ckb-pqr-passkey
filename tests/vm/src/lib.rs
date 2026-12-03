@@ -68,8 +68,15 @@ pub fn read_bin(name: &str) -> Bytes {
     let path = root().join("build/test").join(name);
     let meta = fs::metadata(&path).unwrap_or_else(|_| panic!("missing {path:?}; run {REBUILD}"));
     let built = meta.modified().unwrap();
+    let source_dir = if name.starts_with("verifier-mldsa") {
+        "verifier-mldsa"
+    } else if name.starts_with("verifier-slhdsa") {
+        "verifier-slhdsa"
+    } else {
+        name
+    };
     for src in [
-        format!("contracts/{name}"),
+        format!("contracts/{source_dir}"),
         "crates/protocol".into(),
         "crates/verifier-rt".into(),
     ] {
@@ -101,8 +108,8 @@ pub struct Env {
     pub ctx: Context,
     pub kernel: Deployed,
     pub fixture: Deployed,
-    pub mldsa: Deployed,
-    pub slh: Deployed,
+    /// Per-parameter-set adapters by build name, e.g. "verifier-mldsa65".
+    pub verifiers: std::collections::BTreeMap<String, Deployed>,
     pub always: Deployed,
     pub always_lock: Script,
 }
@@ -192,6 +199,33 @@ pub fn dual_policies(ops: &[u8], families: (u16, u16)) -> Vec<PolicySpec> {
         .collect()
 }
 
+pub const VERIFIER_BUILDS: [&str; 6] = [
+    "verifier-mldsa44",
+    "verifier-mldsa65",
+    "verifier-mldsa87",
+    "verifier-slhdsa-sha2-128s",
+    "verifier-slhdsa-sha2-192s",
+    "verifier-slhdsa-sha2-256s",
+];
+
+/// Which per-parameter-set adapter build verifies this key.
+pub fn verifier_build(key: &Key) -> &'static str {
+    match key {
+        Key::Mldsa { algorithm, .. } => match *algorithm {
+            ALG_MLDSA44 => "verifier-mldsa44",
+            ALG_MLDSA65 => "verifier-mldsa65",
+            _ => "verifier-mldsa87",
+        },
+        Key::Slh { suite, .. } => match *suite {
+            0x01 => "verifier-slhdsa-sha2-128s",
+            0x03 => "verifier-slhdsa-sha2-192s",
+            0x05 => "verifier-slhdsa-sha2-256s",
+            other => panic!("suite {other:#x} not deployed in the test Env"),
+        },
+        Key::Fixture { .. } => "verifier-fixture",
+    }
+}
+
 pub const OPS_NO_RECOVERY: [u8; 4] = [1, 2, 6, 7];
 pub const OPS_RECOVERY: [u8; 7] = [1, 2, 3, 4, 5, 6, 7];
 
@@ -205,8 +239,10 @@ impl Env {
         };
         let kernel = deploy(&mut ctx, read_bin("account-kernel"));
         let fixture = deploy(&mut ctx, read_bin("verifier-fixture"));
-        let mldsa = deploy(&mut ctx, read_bin("verifier-mldsa"));
-        let slh = deploy(&mut ctx, read_bin("verifier-slhdsa"));
+        let mut verifiers = std::collections::BTreeMap::new();
+        for name in VERIFIER_BUILDS {
+            verifiers.insert(name.to_string(), deploy(&mut ctx, read_bin(name)));
+        }
         let always = deploy(&mut ctx, ALWAYS_SUCCESS.clone());
         let always_lock = ctx
             .build_script(&always.out_point, Bytes::new())
@@ -215,8 +251,7 @@ impl Env {
             ctx,
             kernel,
             fixture,
-            mldsa,
-            slh,
+            verifiers,
             always,
             always_lock,
         }
@@ -224,9 +259,8 @@ impl Env {
 
     pub fn code_for(&self, key: &Key) -> CodeRef {
         match key {
-            Key::Mldsa { .. } => self.mldsa.code.clone(),
-            Key::Slh { .. } => self.slh.code.clone(),
             Key::Fixture { .. } => self.fixture.code.clone(),
+            other => self.verifiers[verifier_build(other)].code.clone(),
         }
     }
 
@@ -256,13 +290,9 @@ impl Env {
     }
 
     pub fn code_deps(&self) -> Vec<CellDep> {
-        vec![
-            self.kernel.dep(),
-            self.fixture.dep(),
-            self.mldsa.dep(),
-            self.slh.dep(),
-            self.always.dep(),
-        ]
+        let mut deps = vec![self.kernel.dep(), self.fixture.dep(), self.always.dep()];
+        deps.extend(self.verifiers.values().map(|d| d.dep()));
+        deps
     }
 
     pub fn fund(&mut self, capacity: u64) -> OutPoint {

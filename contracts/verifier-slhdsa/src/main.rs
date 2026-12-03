@@ -7,13 +7,17 @@
 use ckb_std::{default_alloc, entry};
 use qa_protocol::{consts::*, proofs::parse_slh_proof, request::Request, state::slh_suite};
 use qa_verifier_rt::{exit, read_request};
-use slh_dsa::{
-    ParameterSet, Sha2_128f, Sha2_128s, Sha2_192f, Sha2_192s, Sha2_256f, Sha2_256s, Shake128f,
-    Shake128s, Shake192f, Shake192s, Shake256f, Shake256s, Signature, VerifyingKey,
-};
+use slh_dsa::{ParameterSet, Signature, VerifyingKey};
 
 default_alloc!(16384, 1048576, 64);
 entry!(program_entry);
+
+#[cfg(not(any(
+    feature = "sha2-128s", feature = "sha2-128f", feature = "sha2-192s", feature = "sha2-192f",
+    feature = "sha2-256s", feature = "sha2-256f", feature = "shake-128s", feature = "shake-128f",
+    feature = "shake-192s", feature = "shake-192f", feature = "shake-256s", feature = "shake-256f"
+)))]
+compile_error!("verifier-slhdsa needs at least one suite feature");
 
 fn verify_with<P: ParameterSet>(pk: &[u8], sig: &[u8], digest: &[u8]) -> Result<(), i8> {
     let key = VerifyingKey::<P>::try_from(pk).map_err(|_| exit::MALFORMED_KEY)?;
@@ -44,19 +48,32 @@ fn verify(bytes: &[u8]) -> Result<(), i8> {
     let sig = parse_slh_proof(suite, r.proof).map_err(|_| exit::MALFORMED_PROOF)?;
     let (pk, d) = (r.key, r.digest);
     match suite {
-        0x01 => verify_with::<Sha2_128s>(pk, sig, d),
-        0x02 => verify_with::<Sha2_128f>(pk, sig, d),
-        0x03 => verify_with::<Sha2_192s>(pk, sig, d),
-        0x04 => verify_with::<Sha2_192f>(pk, sig, d),
-        0x05 => verify_with::<Sha2_256s>(pk, sig, d),
-        0x06 => verify_with::<Sha2_256f>(pk, sig, d),
-        0x11 => verify_with::<Shake128s>(pk, sig, d),
-        0x12 => verify_with::<Shake128f>(pk, sig, d),
-        0x13 => verify_with::<Shake192s>(pk, sig, d),
-        0x14 => verify_with::<Shake192f>(pk, sig, d),
-        0x15 => verify_with::<Shake256s>(pk, sig, d),
-        0x16 => verify_with::<Shake256f>(pk, sig, d),
-        _ => Err(exit::AUX_MISMATCH),
+        #[cfg(feature = "sha2-128s")]
+        0x01 => verify_with::<slh_dsa::Sha2_128s>(pk, sig, d),
+        #[cfg(feature = "sha2-128f")]
+        0x02 => verify_with::<slh_dsa::Sha2_128f>(pk, sig, d),
+        #[cfg(feature = "sha2-192s")]
+        0x03 => verify_with::<slh_dsa::Sha2_192s>(pk, sig, d),
+        #[cfg(feature = "sha2-192f")]
+        0x04 => verify_with::<slh_dsa::Sha2_192f>(pk, sig, d),
+        #[cfg(feature = "sha2-256s")]
+        0x05 => verify_with::<slh_dsa::Sha2_256s>(pk, sig, d),
+        #[cfg(feature = "sha2-256f")]
+        0x06 => verify_with::<slh_dsa::Sha2_256f>(pk, sig, d),
+        #[cfg(feature = "shake-128s")]
+        0x11 => verify_with::<slh_dsa::Shake128s>(pk, sig, d),
+        #[cfg(feature = "shake-128f")]
+        0x12 => verify_with::<slh_dsa::Shake128f>(pk, sig, d),
+        #[cfg(feature = "shake-192s")]
+        0x13 => verify_with::<slh_dsa::Shake192s>(pk, sig, d),
+        #[cfg(feature = "shake-192f")]
+        0x14 => verify_with::<slh_dsa::Shake192f>(pk, sig, d),
+        #[cfg(feature = "shake-256s")]
+        0x15 => verify_with::<slh_dsa::Shake256s>(pk, sig, d),
+        #[cfg(feature = "shake-256f")]
+        0x16 => verify_with::<slh_dsa::Shake256f>(pk, sig, d),
+        // A suite this binary was not built for.
+        _ => Err(exit::UNSUPPORTED_PROFILE),
     }
 }
 

@@ -11,7 +11,7 @@
 
 use ckb_std::{ckb_constants::Source, default_alloc, entry, syscalls};
 use qa_protocol::{consts::*, request::Request, transcript::h512};
-use qa_verifier_rt::{exit, read_request};
+use qa_verifier_rt::exit;
 
 default_alloc!(16384, 1048576, 64);
 entry!(program_entry);
@@ -19,16 +19,13 @@ entry!(program_entry);
 pub const MARK: &[u8] = b"QA_TEST_FIXTURE_FORGEABLE_NOT_A_SIGNATURE";
 
 const MODE_OK: u16 = 1;
-const MODE_EXIT0_WITHOUT_READING: u16 = 0x7001;
 const MODE_EXIT0_AFTER_HEADER: u16 = 0x7002;
 const MODE_SPIN: u16 = 0x7003;
 const MODE_SPAWN_BOMB: u16 = 0x7004;
 const MODE_ALWAYS_REJECT: u16 = 0x7005;
 
-/// The misbehaviour mode must be known before the request is read, so the test
-/// harness passes it as the first byte pair of the ELF's own trailing cell data is not
-/// possible; instead each mode is a separately built binary (cfg feature free: the
-/// mode is read from the first inherited request header without consuming the body).
+/// The mode is read from the request header (the entry's `profile`) before the body
+/// is consumed, so a test can make the child stop reading at a chosen point.
 fn program_entry() -> i8 {
     let mut fds = [0u64; 2];
     if syscalls::inherited_fds(&mut fds) != 1 {
@@ -105,11 +102,3 @@ fn program_entry() -> i8 {
         exit::INVALID_SIGNATURE
     }
 }
-
-// Kept so the unused-import lint stays honest if read_request is later reused.
-#[allow(dead_code)]
-fn _uses_rt() -> Result<alloc::vec::Vec<u8>, i8> {
-    read_request()
-}
-#[allow(dead_code)]
-const _: u16 = MODE_EXIT0_WITHOUT_READING;

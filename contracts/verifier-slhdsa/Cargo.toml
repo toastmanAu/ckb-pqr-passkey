@@ -10,3 +10,21 @@ ckb-std.workspace = true
 qa-protocol = { path = "../../crates/protocol" }
 qa-verifier-rt = { path = "../../crates/verifier-rt" }
 slh-dsa.workspace = true
+
+# One feature per FIPS 205 parameter set. A release binary is built with exactly one,
+# so an authenticator commits to (and the kernel hashes) only the code it uses.
+[features]
+default = []
+all = ["sha2-128s","sha2-128f","sha2-192s","sha2-192f","sha2-256s","sha2-256f","shake-128s","shake-128f","shake-192s","shake-192f","shake-256s","shake-256f"]
+sha2-128s = []
+sha2-128f = []
+sha2-192s = []
+sha2-192f = []
+sha2-256s = []
+sha2-256f = []
+shake-128s = []
+shake-128f = []
+shake-192s = []
+shake-192f = []
+shake-256s = []
+shake-256f = []

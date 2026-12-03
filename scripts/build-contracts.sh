@@ -1,25 +1,36 @@
 #!/usr/bin/env bash
 # Build every on-chain binary for ONE network into build/<label>/.
 #   scripts/build-contracts.sh <label> <genesis-hash-hex>
-# Each contract is built with its own `-p` so cargo cannot unify features across
-# binaries. The forgeable fixture verifier is only built for the `test` and `devnet`
-# labels and is never copied into a release directory.
+# Each binary is its own cargo invocation so features cannot unify across binaries.
+# Verifier adapters are built once per parameter set: an authenticator then commits to
+# only the code it runs, and the kernel hashes far fewer bytes.
+# The forgeable fixture verifier is built only for `test` and `devnet`.
 set -euo pipefail
 label="${1:?label (test|devnet|testnet)}"
 domain="${2:?32-byte genesis hash hex}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$root/build/$label"
 target=riscv64imac-unknown-none-elf
-mkdir -p "$out"
+rm -rf "$out"; mkdir -p "$out"
 cd "$root"
-contracts=(account-kernel verifier-mldsa verifier-slhdsa)
-case "$label" in test|devnet) contracts+=(verifier-fixture) ;; esac
-for c in "${contracts[@]}"; do
-  QA_NETWORK_DOMAIN="$domain" cargo build --locked --release --target "$target" -p "$c"
-  cp "target/$target/release/$c" "$out/$c"
+
+build() { # <package> <output name> [features]
+  local pkg="$1" name="$2" feats="${3:-}"
+  QA_NETWORK_DOMAIN="$domain" cargo build --locked --release --target "$target" -p "$pkg" \
+    ${feats:+--no-default-features --features "$feats"}
+  cp "target/$target/release/$pkg" "$out/$name"
+}
+
+build account-kernel account-kernel
+for p in mldsa44 mldsa65 mldsa87; do build verifier-mldsa "verifier-$p" "$p"; done
+for s in sha2-128s sha2-128f sha2-192s sha2-192f sha2-256s sha2-256f \
+         shake-128s shake-128f shake-192s shake-192f shake-256s shake-256f; do
+  build verifier-slhdsa "verifier-slhdsa-$s" "$s"
 done
-rm -f "$out/verifier-fixture.release-guard"
-case "$label" in test|devnet) ;; *) [ ! -e "$out/verifier-fixture" ] || { echo "fixture in release dir" >&2; exit 1; } ;; esac
+case "$label" in
+  test|devnet) build verifier-fixture verifier-fixture ;;
+  *) [ ! -e "$out/verifier-fixture" ] || { echo "fixture verifier in a release dir" >&2; exit 1; } ;;
+esac
 echo "$domain" > "$out/NETWORK_DOMAIN"
-( cd "$out" && sha256sum "${contracts[@]}" > SHA256SUMS && sha512sum "${contracts[@]}" > SHA512SUMS )
-cat "$out/SHA256SUMS"
+( cd "$out" && sha256sum account-kernel verifier-* > SHA256SUMS && sha512sum account-kernel verifier-* > SHA512SUMS )
+ls -l "$out" | awk 'NR>1{printf "%8d %s\n",$5,$9}'

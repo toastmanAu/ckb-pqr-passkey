@@ -10,3 +10,10 @@ ckb-std.workspace = true
 qa-protocol = { path = "../../crates/protocol" }
 qa-verifier-rt = { path = "../../crates/verifier-rt" }
 ml-dsa.workspace = true
+
+[features]
+default = []
+all = ["mldsa44", "mldsa65", "mldsa87"]
+mldsa44 = []
+mldsa65 = []
+mldsa87 = []
