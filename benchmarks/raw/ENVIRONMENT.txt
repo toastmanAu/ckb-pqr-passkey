@@ -1,0 +1,2 @@
+# 2026-12-03T16:10:57Z commit 356fbb551af29a964dff82a63db97308665cd89f
+# rustc 1.95.0 (59807616e 2026-04-14); Linux 6.8.0-106-generic x86_64; Intel(R) Core(TM) i7-14700KF

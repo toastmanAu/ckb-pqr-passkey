@@ -1,0 +1,6 @@
+TIMING ML-DSA-44: keygen_ms=0.4 sign_from_seed_ms=0.5 verify_ms=0.08 proof_bytes=3737
+TIMING ML-DSA-65: keygen_ms=0.2 sign_from_seed_ms=1.3 verify_ms=0.12 proof_bytes=5266
+TIMING ML-DSA-87: keygen_ms=0.3 sign_from_seed_ms=0.8 verify_ms=0.19 proof_bytes=7224
+TIMING SLH-DSA-SHA2-128s: keygen_ms=12.6 sign_from_seed_ms=107.9 verify_ms=0.10 proof_bytes=7859
+TIMING SLH-DSA-SHA2-192s: keygen_ms=18.9 sign_from_seed_ms=221.7 verify_ms=0.20 proof_bytes=16227
+TIMING SLH-DSA-SHA2-256s: keygen_ms=13.1 sign_from_seed_ms=210.1 verify_ms=0.27 proof_bytes=29795

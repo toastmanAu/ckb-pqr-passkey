@@ -11,3 +11,4 @@ tests/node/.devnet/
 .env
 packages/account-sdk/wasm/
 *.tsbuildinfo
+build/

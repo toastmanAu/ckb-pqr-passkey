@@ -18,7 +18,7 @@ build() { # <package> <output name> [features]
   local pkg="$1" name="$2" feats="${3:-}"
   QA_NETWORK_DOMAIN="$domain" cargo build --locked --release --target "$target" -p "$pkg" \
     ${feats:+--no-default-features --features "$feats"}
-  cp "target/$target/release/$pkg" "$out/$name"
+  cp "${CARGO_TARGET_DIR:-target}/$target/release/$pkg" "$out/$name"
 }
 
 build account-kernel account-kernel
