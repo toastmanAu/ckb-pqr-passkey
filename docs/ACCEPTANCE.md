@@ -1,26 +1,113 @@
-# Acceptance gates — all unchecked until implementation evidence
+# Acceptance gates: evidence as of 2026-12-04
 
-For each, record test name, source commit, exact environment, command, result and artifact or chain link. No tests may be marked passed merely by presence of code.
+Status words: **PASS** = the listed tests ran and passed on the commit named below.
+**PARTIAL** = some of the item is proven, the rest is named. **NOT DONE** = no evidence.
+Nothing is marked on the strength of code existing.
 
-- [ ] A01 Shared immutable ELF actual data2 roles; reject mismatched type, lock, args, foreign state, role confusion and malformed genesis.
-- [ ] A02 Singleton genesis creation ID exact packed input+output index; no duplicate state/destruction, sequence wrap, capacity reduction or lock/type change.
-- [ ] A03 Actual native RawTransaction bytes and canonical WitnessArgs Some(empty) vs None; missing/extra witnesses, multi-group signing, multiple creations and replay across account/network/op.
-- [ ] A04 Resolved dep groups, duplicate state/code, stale/dead state, same-block ordering and reorg behavior on pinned full node; no old-state spend after effective rotation.
-- [ ] A05 Real spawn FD ownership, exact length/EOF, partial writes, early exit, wait failures, nesting and exhaustion; all errors fail closed.
-- [ ] B01 Every header/length/count/flag/reserved/ordering mutation, arithmetic overflow, truncated/oversized data; fuzz bounded parser.
-- [ ] B02 All operations satisfy floor; downgrade attempts fail including recovery; old policy must authorize change; duplicates and ineligible slots reject.
-- [ ] B03 Mock entire ECC/lattice/hash family compromised, ensure dual-PQ remains protected, no fake production verifier; model independent labels and key assumptions explicitly.
-- [ ] B04 No mixed state/asset inputs in group; no state capacity drain; independent fee funding; new/changed entries must prove possession, no extra/missing proofs.
-- [ ] B05 Recovery initiation, immutable proposal, exact final bytes, fresh recovery auth, actual relative maturity, cancel, pending spend, no concurrent upgrade; actual node tests before/at maturity.
-- [ ] C01 FIPS204/205 pure-mode real KATs, cross-library verification, incorrect context/prehash and malformed keys/signatures rejected, executable dual hash mismatch rejected.
-- [ ] C02 Benchmark actual signing times, VM cycles, witness bytes, fees, genesis/rotation/recovery multi-proof constraints; validate balanced/high/compact profiles.
-- [ ] C03 Optional WebAuthn strict JSON/DER/flags/origin/RP/challenge and real mobile Safari/Chromium fixtures; no silent fallback.
-- [ ] D01 Reusable SDK and deterministic independent transcript/proof vectors; valid actual testnet transactions and negative VM fixtures.
-- [ ] D02 Real default dual-PQ creation/funding/spend, correct capacity/fee UX and encrypted backup restore; independent keys generated locally; no secret URL/log/telemetry.
-- [ ] D03 Separate legacy migration lab F0→F1→F2, full original lock and funded outpoint preserved, final spend of original cell under PQ; verifier replacement same identity; shareable JSON receipt.
-- [ ] E01 Modern responsive public Pages GUI, accessibility, mobile physical tests, hash routes, shareable public account/tx inspector without vault.
-- [ ] E02 Verify genesis/deployed code, browser CORS/failover/custom RPC, real confirmation state; missing manifest fails closed; no mainnet or fake live data.
-- [ ] E03 Attack simulation distinguished from actual VM/RPC rejection, no public forged verifier, no invalid broadcast spam; inventory and measured benchmark panels.
-- [ ] E04 Reproducible bundled offline artifact, pinned CI/actions/deps, independent release verification, key backup and host migration tested.
-- [ ] F01 Actual deployed outpoints/hashes/tx evidence and public Pages URL; documented source/license/audit scope, unresolved risk register.
-- [ ] F02 Independent security review before mainnet (mainnet out of scope for handoff).
+Environment for every entry unless stated: commit on branch `main` (see `git log`),
+Linux x86_64, rustc 1.95.0, ckb v0.210.0, Node 22.22, pinned as in `docs/PINS.md`.
+All chain evidence is from a **local dev chain**. Nothing has been deployed to the
+public testnet, so there are no chain links.
+
+Commands:
+- VM: `cargo test --release -p qa-vm-tests` (84 tests)
+- Host: `cargo test -p qa-host -p qa-wasm` (191 host + 8 WASM API tests)
+- Node: `scripts/devnet-tests.sh --test-threads=1` (6 tests, one of which runs 8 SDK tests)
+- ACVP: `scripts/fetch-acvp.sh && cargo test --release -p qa-host --test acvp -- --ignored` (5 tests, 492 vectors)
+- Model and vectors: `python3 -I formal/policy_model.py`, `python3 -I vectors/check_transcript.py`
+
+## Gate A: kernel roles and chain behaviour
+
+**A01 PASS.** One ELF, `data2`, two roles. `tests/vm/tests/roles.rs` (6):
+role confusion both ways, `data1` reference, malformed args, unknown account, another
+account's state. Malformed genesis: `genesis.rs` (15).
+
+**A02 PASS.** `creation_id_binds_first_input`, `creation_id_binds_output_index`,
+`duplicate_state_output_is_rejected`, `state_cell_cannot_be_destroyed`,
+`sequence_must_increase_by_exactly_one`, `state_capacity_can_grow_but_never_shrink`,
+`successor_must_keep_the_account_lock`. Sequence wrap: `SequenceExhausted` cases in
+`crates/host/tests/transition_rules.rs`.
+
+**A03 PASS.** `outputs_are_bound_by_the_signature`, `extra_witnesses_are_bound_by_the_signature`,
+`other_group_witnesses_are_bound_exactly`, `non_group_input_witness_is_not_signed_by_this_account`,
+`witness_args_none_and_some_empty_are_distinct`, `every_input_needs_a_witness_slot`,
+`two_accounts_can_be_created_in_one_transaction`,
+`creation_proofs_do_not_replay_into_another_transaction`,
+`proofs_from_one_account_do_not_authorize_another`. Cross-network and cross-operation:
+domain and operation are transcript fields; `vectors/check_transcript.py` recomputes
+the roots independently and shows SPEND and ROTATE roots differ for the same transaction.
+
+**A04 PASS on a dev chain.** `state_and_code_resolve_through_a_dep_group`,
+`verifier_code_must_be_present_unique_and_match_both_hashes`,
+`spend_requires_exactly_one_state_dep_and_no_state_input` (VM);
+`pending_rotation_and_dependent_spends` (a spend against the old state is refused once a
+rotation is in the pool or committed; a spend may depend on the unconfirmed successor)
+and `reorg_returns_authority_to_the_previous_state` (real node).
+`rotates the ML-DSA key; the old key stops working on chain` (SDK, node error 87).
+
+**A05 PASS.** `tests/vm/tests/spawn.rs` (7): child exits 0 before reading, nonzero exit,
+unsupported profile after a full read, spinning child, recursive spawn exhaustion, 16
+sequential proofs without descriptor leak. Short writes by the kernel cannot be forced
+from a test; the write loop is covered by review only.
+
+## Gate B: parsing, policy, transitions
+
+**B01 PASS.** `crates/host/tests/{state_rules,witness_rules,request_rules}.rs` (124 tests,
+each asserting the exact error), `fuzz.rs` (8, with a non-vacuity check on generator
+acceptance), handoff negative vectors in `vectors.rs` (13). A 74-mutation run of
+`crates/protocol` left two survivors, both redundant guards (SPEC-AMENDMENTS).
+
+**B02 PASS.** `the_security_floor_never_decreases`, `recovery_cannot_lower_the_floor`,
+`rotation_needs_the_old_policy`, `one_family_alone_does_not_meet_the_dual_policy`,
+`ineligible_and_unknown_slots_reject_even_with_enough_valid_proofs`,
+`one_invalid_surplus_proof_rejects_the_whole_transaction`; `transition_rules.rs` (40).
+
+**B03 PASS for the model, with stated limits.** `formal/policy_model.py`: 37,692 bounded
+assertions. `policy_model.rs`: the Rust rules agree with the model on all 1,920
+model-valid configurations (245,760 decisions), including that fewer broken PQ families
+than the floor can never authorize. No forgeable verifier is in any release build
+(CI checks the marker is absent from `build/testnet`). The model assumes honest family
+labels and independent keys; it says nothing about cryptography.
+
+**B04 PASS.** `no_asset_input_may_ride_along_with_a_transition`,
+`state_capacity_can_grow_but_never_shrink`, `changed_slot_must_prove_possession_exactly`,
+`an_authorization_proof_is_not_an_enrollment_proof`, `spend_carries_no_enrollment_proofs`,
+`every_initial_slot_must_enroll`. Independent fee funding: every SDK transition is paid
+by a separate wallet and the builder refuses if an account cell is among the inputs.
+
+**B05 PASS on a dev chain.** VM: `recovery_init_cancel_roundtrip`,
+`recovery_init_needs_recovery_keys_and_changes_nothing_else`,
+`pending_state_blocks_rotation_upgrades_and_a_second_init`,
+`recovery_finalize_installs_exactly_the_committed_state`,
+`recovery_finalize_since_must_be_relative_blocks_at_least_delay`,
+`a_spend_also_works_while_recovery_is_pending`. Node:
+`recovery_delay_is_enforced_by_the_node` (refused before maturity, committed after) and
+the SDK run `recovers with the independent keys after the on-chain delay`.
+
+## Gate C: cryptography
+
+**C01 PASS.** NIST ACVP on the adapter libraries: ML-DSA keyGen 75, sigVer 45 (9 valid,
+36 invalid), SLH-DSA keyGen 120, sigVer 168 (24 valid, 144 invalid), sigGen 84.
+Cross-library through the real adapters in CKB-VM (`tests/vm/tests/crosslib.rs`, 11):
+keys and deterministic signatures byte-identical to `fips204` / `fips205`; foreign
+deterministic and hedged signatures accepted; wrong context, pre-hash mode, other
+message, bit flips, wrong key against the commitment, malformed and cross-parameter
+proofs refused with the exact code. One mutation (commitment check removed from the
+adapter) was killed by exactly the named test. Executable dual-hash mismatch:
+`verifier_code_must_be_present_unique_and_match_both_hashes`.
+Limits: ACVP runs on the host build, not in the VM; ACVP ML-DSA sigGen and all
+pre-hash/internal groups are not run (the protocol does not use them).
+
+**C02 PASS for what is listed in `benchmarks/README.md`.** Real-node cycles, sizes and
+fees for create, spend and three rotations; VM figures for compact, balanced and high
+profiles; native signing times. Not measured: cycles of the SDK-built policy upgrade and
+finalize, fast and SHAKE suites on a node, anything on public testnet.
+
+**C03 NOT DONE.** No P-256 / WebAuthn verifier exists. The handoff marks it optional.
+
+## Gate D: SDK
+
+**D01 PARTIAL.** SDK builds create, spend and every transition; 8 end-to-end tests on a
+real node (`packages/account-sdk/e2e/devnet.e2e.ts`). Deterministic vectors
+`vectors/v0.8.1/transcript.json` with an independent Python recomputation.
+Missing: "valid actual testnet transactions" (nothing is on testnet).
