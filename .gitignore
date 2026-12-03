@@ -9,3 +9,5 @@ tests/node/.devnet/
 *.key
 *.secret
 .env
+packages/account-sdk/wasm/
+*.tsbuildinfo

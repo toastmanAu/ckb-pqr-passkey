@@ -88,6 +88,7 @@ pub struct Chain {
     url: String,
     pub genesis: [u8; 32],
     key: Privkey,
+    key_bytes: [u8; 32],
     pub funder_lock: Script,
     secp_dep: CellDep,
     /// Live cells owned by the funder key: (out point, capacity).
@@ -136,7 +137,7 @@ impl Chain {
             .replace(SPEC_BA_ARG, &reward_arg)
             .replace("listen_address = \"127.0.0.1:8114\"", &format!("listen_address = \"127.0.0.1:{rpc}\""))
             .replace("/ip4/0.0.0.0/tcp/8115", &format!("/ip4/127.0.0.1/tcp/{p2p}"))
-            .replace("\"Debug\", \"Terminal\"]", "\"Debug\", \"Terminal\", \"IntegrationTest\"]");
+            .replace("\"Debug\", \"Terminal\"]", "\"Debug\", \"Terminal\", \"IntegrationTest\", \"Indexer\"]");
         assert!(patched.contains("IntegrationTest") && patched.contains(&rpc.to_string()), "ckb.toml layout changed");
         fs::write(&toml_path, patched).unwrap();
 
@@ -160,6 +161,7 @@ impl Chain {
             url: format!("http://127.0.0.1:{rpc}"),
             genesis: [0; 32],
             key,
+            key_bytes,
             funder_lock,
             secp_dep: CellDep::default(),
             wallet: Vec::new(),
@@ -446,6 +448,53 @@ impl Chain {
         println!("deployed {} binaries in one {size}-byte transaction", binaries.len());
     }
 
+    /// Deployment manifest in the schema of deploy/testnet.template.json.
+    pub fn manifest(&self) -> Value {
+        let cell = |name: &str, d: &Deployed| {
+            let (algorithm, suite) = verifier_meta(name);
+            json!({
+                "name": name,
+                "out_point": {
+                    "tx_hash": format!("{:#x}", d.out_point.tx_hash()),
+                    "index": Unpack::<u32>::unpack(&d.out_point.index()),
+                },
+                "data_hash": format!("0x{}", hex::encode(d.code.data_hash)),
+                "sha512": format!("0x{}", hex::encode(d.code.sha512)),
+                "hash_type": "data2",
+                "size": d.len,
+                "abi": 2,
+                "profile": 1,
+                "algorithm": algorithm,
+                "suite": suite,
+            })
+        };
+        json!({
+            "schema_version": 1,
+            "network": "ckb-devnet",
+            "status": "LIVE",
+            "genesis_hash": format!("0x{}", hex::encode(self.genesis)),
+            "kernel": cell("account-kernel", &self.kernel),
+            "verifiers": self.verifiers.iter().map(|(n, d)| cell(n, d)).collect::<Vec<_>>(),
+            "rpc_candidates": [self.url],
+            "pages_url": null,
+            "source_commit": null,
+            "note": "Throwaway local dev chain."
+        })
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// This run's throwaway funding key (dev chain only; never a real key).
+    pub fn funder_key_hex(&self) -> String {
+        hex::encode(self.key_bytes)
+    }
+
+    pub fn secp_dep_tx_hash(&self) -> String {
+        format!("{:#x}", self.secp_dep.out_point().tx_hash())
+    }
+
     pub fn signer(&self) -> Signer {
         Signer { network: self.genesis, kernel_hash: self.kernel.code.data_hash }
     }
@@ -582,6 +631,24 @@ impl Chain {
         let v = self.rpc("get_block_hash", json!([format!("{number:#x}")])).unwrap();
         self.rpc("truncate", json!([v])).expect("truncate");
         self.scanned = self.scanned.min(number);
+    }
+}
+
+/// (algorithm id, SLH-DSA suite id) served by a per-parameter-set verifier build.
+pub fn verifier_meta(name: &str) -> (Option<u32>, Option<u8>) {
+    const SUITES: [(&str, u8); 12] = [
+        ("sha2-128s", 0x01), ("sha2-128f", 0x02), ("sha2-192s", 0x03), ("sha2-192f", 0x04),
+        ("sha2-256s", 0x05), ("sha2-256f", 0x06), ("shake-128s", 0x11), ("shake-128f", 0x12),
+        ("shake-192s", 0x13), ("shake-192f", 0x14), ("shake-256s", 0x15), ("shake-256f", 0x16),
+    ];
+    match name {
+        "verifier-mldsa44" => (Some(0x101), None),
+        "verifier-mldsa65" => (Some(0x102), None),
+        "verifier-mldsa87" => (Some(0x103), None),
+        _ => match name.strip_prefix("verifier-slhdsa-") {
+            Some(suite) => (Some(0x201), SUITES.iter().find(|(n, _)| *n == suite).map(|(_, id)| *id)),
+            None => (None, None),
+        },
     }
 }
 

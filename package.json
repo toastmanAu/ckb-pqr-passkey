@@ -1,0 +1,10 @@
+{
+  "name": "ckb-quantum-account",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "build:wasm": "scripts/build-wasm.sh",
+    "test:sdk": "pnpm --filter @ckb-quantum-account/sdk test",
+    "build:web": "pnpm --filter web-demo build"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@ckb-quantum-account/sdk",
+  "version": "0.8.1",
+  "description": "Reusable SDK for CKB Quantum Account (testnet reference). No UI, no backend.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wasm/*": "./wasm/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ckb-ccc/core": "1.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

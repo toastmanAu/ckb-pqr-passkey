@@ -213,3 +213,27 @@ fn reorg_returns_authority_to_the_previous_state() {
     chain.dry_run(&with_old).expect("previous state authorizes after rollback");
     assert_node_error(chain.dry_run(&with_new), "Resolve failed Unknown(OutPoint(");
 }
+
+/// The TypeScript SDK (CCC + the WASM core) driving a real node: packages/account-sdk/e2e.
+#[test]
+#[ignore = "needs a ckb node, node.js and a built WASM module: scripts/devnet-tests.sh"]
+fn typescript_sdk_end_to_end() {
+    let mut chain = Chain::start(&["account-kernel", "verifier-mldsa65", "verifier-slhdsa-sha2-192s"]);
+    chain.mine(30); // plenty of small funder cells for the SDK's cell collection
+    let dir = std::env::temp_dir().join(format!("qa-sdk-e2e-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let manifest = dir.join("manifest.json");
+    std::fs::write(&manifest, serde_json::to_string_pretty(&chain.manifest()).unwrap()).unwrap();
+    let sdk = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/account-sdk");
+    let status = std::process::Command::new("pnpm")
+        .current_dir(&sdk)
+        .args(["exec", "vitest", "run", "--config", "vitest.e2e.config.ts"])
+        .env("QA_DEVNET_URL", chain.url())
+        .env("QA_DEVNET_MANIFEST", &manifest)
+        .env("QA_DEVNET_FUNDER_KEY", chain.funder_key_hex())
+        .env("QA_DEVNET_SECP_DEP_TX", chain.secp_dep_tx_hash())
+        .status()
+        .expect("run vitest");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(status.success(), "SDK end-to-end run failed");
+}
