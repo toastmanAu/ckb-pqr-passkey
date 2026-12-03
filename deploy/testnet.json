@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "network": "ckb-testnet",
+  "status": "UNDEPLOYED_DO_NOT_USE",
+  "genesis_hash": null,
+  "kernel": null,
+  "verifiers": [],
+  "rpc_candidates": ["https://testnet.ckb.dev", "https://testnet.ckbapp.dev"],
+  "pages_url": null,
+  "source_commit": null,
+  "note": "Template only. Live mode must reject missing or unverified fields. Each deployed executable requires outpoint, CKB data hash, SHA512, hash type, ABI, algorithm/profile/suite support, source commit and verification evidence."
+}

@@ -18,14 +18,9 @@ use ckb_testtool::{
 use qa_host::{
     account::{self, Identity, TxView},
     keys::Key,
-    spec::{witness_args, witness_bytes, CodeRef, EntrySpec, PolicySpec, StateSpec},
-    transcript::{authorization_root, creation_root, TxWitnesses},
+    spec::{witness_args, CodeRef, EntrySpec, PolicySpec, StateSpec},
 };
-use qa_protocol::{
-    consts::*,
-    script::{account_lock_script, creation_id, h256, state_type_script},
-    transcript::{enrollment_digest, AuthPrefix, Digest64},
-};
+use qa_protocol::{consts::*, transcript::Digest64};
 use std::{fs, path::PathBuf, time::SystemTime};
 
 pub const MAX_CYCLES: u64 = 3_500_000_000;

@@ -126,7 +126,8 @@ impl Chain {
             .expect("ckb init");
         assert!(init.status.success(), "ckb init: {}", String::from_utf8_lossy(&init.stderr));
 
-        let (rpc, p2p) = (free_port(), free_port());
+        let rpc = std::env::var("QA_DEVNET_RPC_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or_else(free_port);
+        let p2p = free_port();
         let toml_path = dir.join("ckb.toml");
         let toml = fs::read_to_string(&toml_path).unwrap();
         // Rewards go to this run's fresh key. Only ckb.toml changes: the chain spec
@@ -476,6 +477,7 @@ impl Chain {
             "kernel": cell("account-kernel", &self.kernel),
             "verifiers": self.verifiers.iter().map(|(n, d)| cell(n, d)).collect::<Vec<_>>(),
             "rpc_candidates": [self.url],
+            "system": { "secp256k1_dep_group_tx": self.secp_dep_tx_hash() },
             "pages_url": null,
             "source_commit": null,
             "note": "Throwaway local dev chain."
