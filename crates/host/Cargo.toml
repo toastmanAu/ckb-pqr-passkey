@@ -13,3 +13,4 @@ sha2.workspace = true
 
 [dev-dependencies]
 hex.workspace = true
+proptest = "1"

@@ -289,6 +289,62 @@ impl Env {
         }
     }
 
+    /// Fixture account with opt-in recovery (demo delay 6 blocks): slots 1,2 are the
+    /// everyday keys (spend, rotate, cancel, upgrades), slots 3,4 are independent
+    /// recovery keys (init, finalize).
+    pub fn fixture_recovery_spec(&self) -> StateSpec {
+        StateSpec {
+            sequence: 0,
+            recovery_delay: Some(6),
+            floor_min_pq: 2,
+            entries: vec![
+                self.entry(1, Key::fixture(1, FAMILY_LATTICE), 0x6b),
+                self.entry(2, Key::fixture(2, FAMILY_STATELESS_HASH), 0x6b),
+                self.entry(3, Key::fixture(3, FAMILY_LATTICE), 0x14),
+                self.entry(4, Key::fixture(4, FAMILY_STATELESS_HASH), 0x14),
+            ],
+            policies: dual_policies(&OPS_RECOVERY, (2, 3)),
+            pending_commitment: None,
+        }
+    }
+
+    /// Fabricate a live state cell without running genesis (testtool lets a test
+    /// invent cells). Only for exercising lock-role rules on states that genesis
+    /// itself would refuse, e.g. an authenticator bound to a misbehaving verifier.
+    pub fn plant_account(&mut self, spec: &StateSpec) -> Account {
+        let seed = self.fund(ckb(1));
+        let (type_script, lock, account_id) = self.identity(&CellInput::new(seed, 0), 0);
+        let state_bytes = spec.to_bytes();
+        let capacity = ckb(state_bytes.len() as u64 + 141);
+        let state = self.ctx.create_cell(
+            output(capacity, &lock, Some(&type_script)),
+            Bytes::from(state_bytes.clone()),
+        );
+        Account {
+            type_script,
+            lock,
+            account_id,
+            state,
+            state_capacity: capacity,
+            spec: spec.clone(),
+            state_bytes,
+        }
+    }
+
+    /// A script that references the kernel ELF with arbitrary hash type and args.
+    pub fn kernel_script(&self, hash_type: u8, args: &[u8]) -> Script {
+        let mut buf = vec![0u8; SCRIPT_FIXED_LEN + args.len()];
+        qa_protocol::script::write_script(&self.kernel_hash(), hash_type, args, &mut buf).unwrap();
+        script_from(&buf)
+    }
+
+    pub fn state_dep(account: &Account) -> CellDep {
+        CellDep::new_builder()
+            .out_point(account.state.clone())
+            .dep_type(DepType::Code)
+            .build()
+    }
+
     pub fn code_deps(&self) -> Vec<CellDep> {
         let mut deps = vec![self.kernel.dep(), self.fixture.dep(), self.always.dep()];
         deps.extend(self.verifiers.values().map(|d| d.dep()));
