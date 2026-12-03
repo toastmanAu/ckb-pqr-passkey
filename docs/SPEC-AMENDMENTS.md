@@ -25,7 +25,7 @@ lock before the kernel's verdict matters.
 ### F2. About four post-quantum proofs fit in one transaction
 The node's pool refuses transactions above 70,000,000 cycles (`max_tx_verify_cycles`).
 Measured (balanced profile, real node): 2 proofs ≈ 28–30M, 3 proofs ≈ 35–46M, 4 proofs
-≈ 52M. Each SLH-DSA-SHA2-192s verification costs about 16M, each ML-DSA-65 about 6M.
+≈ 52M. By difference between those runs, one more ML-DSA-65 proof adds about 7.5M cycles and one more SLH-DSA-SHA2-192s proof about 18M (verification plus hashing the larger transaction).
 `MAX_PROOFS_PER_SECTION = 16` is therefore a parser bound, not a usable capacity.
 Wallets must stage larger changes (for example rotate one key per transaction).
 Tested: `balanced_pq_account_on_a_real_node`.
@@ -69,10 +69,11 @@ commits to exactly the code it runs, and the kernel's SHA-512 over the executabl
 asked for a parameter set it was not built for exits with `UNSUPPORTED_PROFILE`.
 
 ### D5. RISC-V B extension
-Contracts are compiled with `+zba,+zbb,+zbc,+zbs`, which CKB-VM version 2 (hash type
-`data2`) implements. Rotation instructions roughly halve SHA-2 and Keccak cycles; without
-them the balanced profile does not fit under 70M with three proofs. The kernel refuses
-to run under `data1` (`kernel_referenced_by_data1_is_rejected`).
+Contracts are compiled with `+zba,+zbb,+zbc,+zbs`. CKB-VM has implemented the B
+extension since version 1; the kernel requires `data2` (VM version 2) anyway because it
+uses spawn, and refuses `data1` (`kernel_referenced_by_data1_is_rejected`). Rotation
+instructions cut SHA-2 and Keccak cycles substantially; the cycle figures in
+`benchmarks/` are only valid for binaries built with these flags.
 
 ### D6. No-op transitions
 A ROTATE or VERIFIER_UPGRADE whose successor differs only in sequence is accepted with
