@@ -210,8 +210,26 @@ vault, backup gate, CREATE in `0x73bdef64131220bd81e8233a9587fbde04c59a2cecccd10
 signed in the page with both post-quantum keys in
 `0x306363a449a58f3d2308b8e4399282ed0dc2f83553e0210a419e2cdfdab06672` (block 23,271,873,
 28,031,931 cycles). No console errors. The fee wallet was funded from outside the page.
-Not done through the published site: rotation, recovery, restore from backup, the
-migration lab, any browser other than Chromium, any physical device.
+
+Recovery through the published site (build `0.8.1+eaa0e22e6b`, headless Chromium, script
+`apps/web-demo/e2e-live/recovery.spec.ts`, evidence
+`deploy/testnet-browser-recovery-proof.json`). The page built and signed every step; the
+signing slots were read back from the node with the SDK, and every proof verified.
+
+| Step | Transaction | Block | Proofs from slots |
+|---|---|---|---|
+| CREATE | `0xd30b4d1823fefbcd42e571568d0c0834e285422d1d5d8d1c5dd885fce6c808a8` | 23,274,006 | 1, 2 |
+| POLICY_UPGRADE: enable recovery | `0x74edfed89aaa1b1f13bab959f97188407f86fd651acdbda870ac14047e59bfc2` | 23,274,010 | 1, 2, 3, 4 |
+| POLICY_UPGRADE: everyday keys may cancel | `0xb4229b8dd5d6318d26af2534ff14bf708bdd30db6a2923db35dba9409449ad85` | 23,274,014 | 1, 2 (authorize and re-enrol) |
+| RECOVERY_INIT | `0x4d0a58255bcce836c3d30c21ac1d48c54622ae597e817a35990ce6daa76c539d` | 23,274,019 | 3, 4 |
+| RECOVERY_CANCEL | `0xfa27e544e5d05fce74a2671f9ea70c74b161a88897d17a9e46f247e812c21324` | 23,274,023 | 1, 2 |
+| RECOVERY_INIT (second) | `0xa2e784d3f066a4311463464e48cdb8525958f755bd9cdcf5ac306802627c9ef1` | 23,274,027 | 3, 4 |
+| RECOVERY_FINALIZE | `0x09be9535c6fb7a85d0eae33c93dc3bdb12552aa9421190df74157f08c4c47cbd` | 23,274,037 | 1, 2, 3, 4 |
+
+The finalize button was disabled while the 6-block demo delay had not passed. No console
+errors. An early finalize was not sent to the node from the page (the SDK run above did
+that). Not done through the published site: rotation, verifier upgrade, restore from
+backup, the migration lab, any browser other than Chromium, any physical device.
 
 Recovery and upgrade run on testnet (`deploy/testnet-upgrades-proof.json`, script
 `packages/account-sdk/testnet/upgrades.testnet.ts`), account
@@ -264,7 +282,7 @@ creation whose keys already hold the cancel permission (error 38), and a recover
 signed by the everyday keys after the grant.
 
 Not done: the other 13 verifier binaries, an independently built second verifier,
-recovery or upgrades through the web app on testnet, migration evidence, a signed
+a verifier upgrade through the web app on testnet, migration evidence, a signed
 release.
 
 **F02 NOT DONE.** No external audit. One internal adversarial review of the kernel

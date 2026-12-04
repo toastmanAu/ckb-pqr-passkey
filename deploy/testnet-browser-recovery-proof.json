@@ -1,0 +1,96 @@
+{
+  "site": "https://toastmanau.github.io/ckb-pqr-passkey/",
+  "browser": "Chromium (Playwright, headless)",
+  "started": "2026-12-04T07:08:36.781Z",
+  "steps": [
+    {
+      "step": "fund the fee wallet (outside the page)",
+      "tx_hash": "0x0d0c384f53c0c8407100c182e3cdd29c23ef59e33edd6b93893bb52b1a043791",
+      "confirmation": ""
+    },
+    {
+      "step": "create",
+      "tx_hash": "0xd30b4d1823fefbcd42e571568d0c0834e285422d1d5d8d1c5dd885fce6c808a8",
+      "confirmation": "Block 23274006",
+      "operation": 8,
+      "signed_by_slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "step": "policy upgrade: enable recovery",
+      "tx_hash": "0x74edfed89aaa1b1f13bab959f97188407f86fd651acdbda870ac14047e59bfc2",
+      "confirmation": "Block 23274010",
+      "operation": 7,
+      "signed_by_slots": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "step": "policy upgrade: everyday keys may cancel",
+      "tx_hash": "0xb4229b8dd5d6318d26af2534ff14bf708bdd30db6a2923db35dba9409449ad85",
+      "confirmation": "Block 23274014",
+      "operation": 7,
+      "signed_by_slots": [
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "step": "recovery start",
+      "tx_hash": "0x4d0a58255bcce836c3d30c21ac1d48c54622ae597e817a35990ce6daa76c539d",
+      "confirmation": "Block 23274019",
+      "operation": 3,
+      "signed_by_slots": [
+        3,
+        4
+      ]
+    },
+    {
+      "step": "recovery cancel",
+      "tx_hash": "0xfa27e544e5d05fce74a2671f9ea70c74b161a88897d17a9e46f247e812c21324",
+      "confirmation": "Block 23274023",
+      "operation": 4,
+      "signed_by_slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "step": "recovery start (second)",
+      "tx_hash": "0xa2e784d3f066a4311463464e48cdb8525958f755bd9cdcf5ac306802627c9ef1",
+      "confirmation": "Block 23274027",
+      "operation": 3,
+      "signed_by_slots": [
+        3,
+        4
+      ]
+    },
+    {
+      "step": "recovery finalize",
+      "tx_hash": "0x09be9535c6fb7a85d0eae33c93dc3bdb12552aa9421190df74157f08c4c47cbd",
+      "confirmation": "Block 23274037",
+      "operation": 5,
+      "signed_by_slots": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "build_id": "0.8.1+eaa0e22e6b",
+  "fee_wallet_address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqv2fu4rqhakttsteu923pu5fqh23jpns4g5lg9vf",
+  "account_address": "ckt1qqjhmd7pn7zu5a2qc3s4zngctz64twwc7h0f8d3uxke3mrwkj0fjcpqp4q5a2le2knkh5ql6xt24hcasgk3zy2hgzxvfly4e4kzpnl349kwszqmra5",
+  "public_view": "#/account/a829d57f2ab4ed7a03fa32d55be3b045a2222ae811989f92b9ad8419fe352d9d",
+  "finalize_disabled_while_immature": true,
+  "final_state_sequence": "6",
+  "finished": "2026-12-04T07:14:14.743Z",
+  "console_errors": []
+}
