@@ -1,0 +1,120 @@
+{
+  "steps": [
+    {
+      "step": "create",
+      "tx_hash": "0x8cbc313a46ef7f5db5b8dd9bdb1ce8f12094c7b877414d57cf0345e8319d96f3",
+      "block": 23273187,
+      "cycles": 29039197,
+      "bytes": 22826,
+      "fee_shannons": "27396"
+    },
+    {
+      "step": "policy-upgrade",
+      "tx_hash": "0xb37c19f597078ad3966f5f3f78dc2ba0efecc7f435c2af9f95bc6a332a7db51a",
+      "block": 23273192,
+      "cycles": 50896369,
+      "bytes": 44797,
+      "fee_shannons": "53762"
+    },
+    {
+      "step": "recovery-init-1",
+      "tx_hash": "0x15b518381c2a39aed53e0d4d1b3c9154bc68124f74db719c7c55c3d2fcb9f798",
+      "block": 23273195,
+      "cycles": 28691952,
+      "bytes": 23384,
+      "fee_shannons": "28066"
+    },
+    {
+      "step": "recovery-cancel",
+      "tx_hash": "0x7180958de7b90a248b9f1fd23f3881a2092b6a908b975c48624779fefe4a2af2",
+      "block": 23273200,
+      "cycles": 29486266,
+      "bytes": 23288,
+      "fee_shannons": "27951"
+    },
+    {
+      "step": "recovery-init-2",
+      "tx_hash": "0x4a9abbd56360e596bd1ea876df97b159eabc983fe86a32841a63eb514742baa9",
+      "block": 23273204,
+      "cycles": 29342505,
+      "bytes": 23384,
+      "fee_shannons": "28066"
+    },
+    {
+      "step": "recovery-finalize",
+      "tx_hash": "0x534f1775b959b3ce31ecbcf2f233359299a12fa27fae296117ed5f74f7642913",
+      "block": 23273217,
+      "cycles": 52143638,
+      "bytes": 44797,
+      "fee_shannons": "53762"
+    },
+    {
+      "step": "deploy-replacement-verifier",
+      "tx_hash": "0x24f133b4c1c0d0cfb5d03b78baacf16029d85a7a17ddf7a0c9862b2dddf186f1",
+      "block": 23273220,
+      "cycles": 1652640,
+      "bytes": 54501,
+      "fee_shannons": "65406"
+    },
+    {
+      "step": "verifier-upgrade",
+      "tx_hash": "0x6486df02674f44c51e7646826ccf5f75a2b4bce4ced1205c92f8d0a6fc4cd12a",
+      "block": 23273225,
+      "cycles": 48256012,
+      "bytes": 39560,
+      "fee_shannons": "47477"
+    },
+    {
+      "step": "fund",
+      "tx_hash": "0x31cd431072f7e92b7dbcd816b2027e6e8df1a426b8c618fd43dc19c7d21335f7",
+      "block": 23273228,
+      "cycles": 1635701,
+      "bytes": 473,
+      "fee_shannons": "573"
+    },
+    {
+      "step": "spend-with-replacement-verifier",
+      "tx_hash": "0x7c1583f4aea431e9b6bdc4ada17896803efb31097729b40f46a6baec24d50fa9",
+      "block": 23273232,
+      "cycles": 27236635,
+      "bytes": 21938,
+      "fee_shannons": "26331"
+    }
+  ],
+  "network": "ckb-testnet",
+  "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "deployment_tx": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+  "rpc": "https://testnet.ckb.dev",
+  "recovery_delay_blocks": 12,
+  "started": "2026-12-04T05:23:36.504Z",
+  "account": {
+    "accountId": "540533a4a45c3ff660546fd71ad16f5f14501c0dd0411455bee8f63ebff48918",
+    "lockScript": "56000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c042100000001540533a4a45c3ff660546fd71ad16f5f14501c0dd0411455bee8f63ebff48918",
+    "typeScript": "57000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c0422000000020144de7e2cc41cd334cfc515ecd949ec23592cdc7fd2d2296ca25726b1807a4671"
+  },
+  "early_finalize_refusal": {
+    "tip_when_sent": 23273204,
+    "init_block": 23273204,
+    "node_error": "Client request error TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)"
+  },
+  "replacement_verifier": {
+    "name": "verifier-slhdsa-sha2-192s-r2",
+    "out_point": {
+      "tx_hash": "0x24f133b4c1c0d0cfb5d03b78baacf16029d85a7a17ddf7a0c9862b2dddf186f1",
+      "index": 0
+    },
+    "data_hash": "0x0b374c9e6d438cd5a48c00b4d2fec7de63773217ebb21d8a9c50183a1da14068",
+    "sha512": "0x1966c50a226a0cdc5acf97947bb91b22994815b3f995c25db8e4ca135d385a23a62e0bbddba7d2e95816750a7a5a0e85be89221350522d2a15f6a5125894a323",
+    "size": 54041,
+    "capacity_shannons": "5410200000000",
+    "derived_from": "verifier-slhdsa-sha2-192s",
+    "trailer": "\nckb-quantum-account replacement-test r2: verifier-slhdsa-sha2-192s plus this trailer; same code, different hash\n",
+    "lock": "deployer key (spendable); not part of the reference deployment"
+  },
+  "replaced_keys_refusal": {
+    "tx_hash_never_accepted": "0x7c1583f4aea431e9b6bdc4ada17896803efb31097729b40f46a6baec24d50fa9",
+    "node_error": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 87 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c.html#87 })"
+  },
+  "finished": "2026-12-04T05:28:58.812Z",
+  "final_state_sequence": "6"
+}

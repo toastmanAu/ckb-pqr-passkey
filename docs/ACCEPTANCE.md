@@ -111,8 +111,9 @@ finalize, fast and SHAKE suites on a node, anything on public testnet.
 real node (`packages/account-sdk/e2e/devnet.e2e.ts`). Deterministic vectors
 `vectors/v0.8.1/transcript.json` with an independent Python recomputation.
 Testnet transactions: `deploy/testnet-proof.json` (create, spend, rotate, a refused
-spend with the replaced key, sweep), built by the same SDK. Not run on testnet:
-recovery, policy upgrade, verifier upgrade.
+spend with the replaced key, sweep) and `deploy/testnet-upgrades-proof.json` (policy
+upgrade, recovery start, cancel and delayed finalize, verifier replacement), built by
+the same SDK. See F01 for what the verifier replacement does and does not show.
 
 **D02 PARTIAL (local dev chain only).** In a real browser (Playwright, Chromium,
 `apps/web-demo/e2e/wallet.spec.ts`, run by `scripts/web-e2e.sh`): vault creation,
@@ -140,7 +141,8 @@ per transaction to ML-DSA-87 then SLH-DSA-SHA2-256s, spend under the upgraded po
 receipt building) pass against a real node in `apps/web-demo/tests/devnet`. The lab UI
 itself has never been driven in a browser. F0/F1 classical stages are absent because no
 P-256 verifier exists (C03), so the lab starts at a PQ account, not a legacy one.
-Verifier replacement has never run: no second build of one algorithm is deployed.
+Verifier replacement has run once on testnet (F01), to a copy of the same code under a
+different hash; no independently built second verifier exists.
 
 ## Gate E: public application
 
@@ -209,8 +211,42 @@ signed in the page with both post-quantum keys in
 Not done through the published site: rotation, recovery, restore from backup, the
 migration lab, any browser other than Chromium, any physical device.
 
-Not done: the other 13 verifier binaries, recovery and
-upgrade operations on testnet, migration evidence, a signed release.
+Recovery and upgrade run on testnet (`deploy/testnet-upgrades-proof.json`, script
+`packages/account-sdk/testnet/upgrades.testnet.ts`), account
+`540533a4a45c3ff660546fd71ad16f5f14501c0dd0411455bee8f63ebff48918`:
+
+| Step | Transaction | Block | Cycles |
+|---|---|---|---|
+| Create (2 PQ keys, no recovery) | `0x8cbc313a46ef7f5db5b8dd9bdb1ce8f12094c7b877414d57cf0345e8319d96f3` | 23,273,187 | 29,039,197 |
+| Policy upgrade: add 2 recovery keys and a 12-block delay (4 proofs) | `0xb37c19f597078ad3966f5f3f78dc2ba0efecc7f435c2af9f95bc6a332a7db51a` | 23,273,192 | 50,896,369 |
+| Recovery start (recovery keys) | `0x15b518381c2a39aed53e0d4d1b3c9154bc68124f74db719c7c55c3d2fcb9f798` | 23,273,195 | 28,691,952 |
+| Recovery cancel | `0x7180958de7b90a248b9f1fd23f3881a2092b6a908b975c48624779fefe4a2af2` | 23,273,200 | 29,486,266 |
+| Recovery start again | `0x4a9abbd56360e596bd1ea876df97b159eabc983fe86a32841a63eb514742baa9` | 23,273,204 | 29,342,505 |
+| Recovery finalize: both everyday keys replaced | `0x534f1775b959b3ce31ecbcf2f233359299a12fa27fae296117ed5f74f7642913` | 23,273,217 | 52,143,638 |
+| Deploy the replacement verifier cell | `0x24f133b4c1c0d0cfb5d03b78baacf16029d85a7a17ddf7a0c9862b2dddf186f1` | 23,273,220 | 1,652,640 |
+| Verifier upgrade: slot 2 moves to the replacement | `0x6486df02674f44c51e7646826ccf5f75a2b4bce4ced1205c92f8d0a6fc4cd12a` | 23,273,225 | 48,256,012 |
+| Fund from a secp256k1 wallet | `0x31cd431072f7e92b7dbcd816b2027e6e8df1a426b8c618fd43dc19c7d21335f7` | 23,273,228 | 1,635,701 |
+| Spend, checked by the replacement verifier | `0x7c1583f4aea431e9b6bdc4ada17896803efb31097729b40f46a6baec24d50fa9` | 23,273,232 | 27,236,635 |
+
+The finalize transaction was first sent in the block of the second recovery start and
+the node refused it as immature; it committed 13 blocks after that start (delay 12).
+After the recovery, a spend signed with the two replaced everyday keys was refused by
+the node (kernel exit 87). Refused by the SDK before sending, never sent to the node:
+a recovery start signed by the everyday keys, and a verifier upgrade that also changes
+the key.
+
+The replacement verifier is not a new implementation. It is the deployed
+SLH-DSA-SHA2-192s binary with a text trailer appended (54,041 bytes, data hash
+`0x0b374c9e6d438cd5a48c00b4d2fec7de63773217ebb21d8a9c50183a1da14068`), so it has a
+different code hash and identical behaviour. The run shows that the kernel moves an
+entry to new code under the same key and that later spends run the new code cell and
+not the old one. It does not show a change of verifier logic. Its cell holds
+54,102 CKB under the deploy key, not a burned lock, and is not in `deploy/testnet.json`;
+the account above stops working if that cell is spent.
+
+Not done: the other 13 verifier binaries, an independently built second verifier,
+recovery or upgrades through the web app on testnet, migration evidence, a signed
+release.
 
 **F02 NOT DONE.** No external audit. One internal adversarial review of the kernel
 (2026-12-04) found a code-cache defect, fixed with regression tests in

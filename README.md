@@ -48,7 +48,10 @@ Deployed on the CKB public testnet on 2026-12-04, from commit `446cd39`, in tran
 verifier sit in three code cells under a burned lock (secp256k1 with an all-zero key
 hash): nobody can spend or replace them. `deploy/testnet.json` is the manifest;
 `deploy/testnet-proof.json` records a create, fund, spend, rotate and sweep run against
-it (`packages/account-sdk/testnet/proof.testnet.ts`). The other 13 verifier binaries are
+it (`packages/account-sdk/testnet/proof.testnet.ts`);
+`deploy/testnet-upgrades-proof.json` records a policy upgrade, recovery (start, cancel,
+delayed finalize) and a verifier replacement
+(`packages/account-sdk/testnet/upgrades.testnet.ts`). The other 13 verifier binaries are
 built and hash-pinned but not deployed.
 
 Web app: https://toastmanau.github.io/ckb-pqr-passkey/ (testnet only), published by
