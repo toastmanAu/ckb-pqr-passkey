@@ -126,6 +126,15 @@ references, loopback addresses, source maps, analytics and CDNs
 Missing: all of it on public testnet; the recovery wizard, fee-wallet send, QR and
 "send everything" paths have no browser test; no telemetry audit beyond the dist check.
 
+Vault access (added after the handoff, which specified a password only): the vault key
+can come from a passkey through the WebAuthn PRF extension, so the device's biometrics
+unlock it; a password vault remains available, and a locked vault can be deleted and
+started again. `apps/web-demo/e2e/vault.spec.ts` (3 tests, Chromium with a virtual
+authenticator): reset of a locked password vault; passkey create, lock, unlock, backup,
+reset, restore with the passkey and restore of a password-protected copy; a passkey
+without PRF is refused and no vault is stored. `src/vault/crypto.test.ts` covers the key
+derivation and header binding. Not tested: any real phone or real platform authenticator.
+
 **D03 NOT VERIFIED.** The migration lab route exists and its SDK steps (upgrade one key
 per transaction to ML-DSA-87 then SLH-DSA-SHA2-256s, spend under the upgraded policy,
 receipt building) pass against a real node in `apps/web-demo/tests/devnet`. The lab UI

@@ -5,8 +5,13 @@
  */
 import type { IdentityJson, KeyJson, ReceiptStep, StateJson } from "@ckb-quantum-account/sdk";
 import { createStore } from "../lib/store";
-import { calibrateKdf, createKey, open, seal, type VaultBlob, type VaultKey } from "./crypto";
-import { loadBlob, saveBlob } from "./idb";
+import {
+  calibrateKdf, createKey, keyFromPrf, open, openWithKey, seal, unlockMethod, type VaultBlob, type VaultKey,
+} from "./crypto";
+import { deleteBlob, loadBlob, saveBlob } from "./idb";
+import { createPasskey, passkeySecret } from "./passkey";
+
+export type UnlockMethod = "password" | "passkey";
 
 export interface StoredKey {
   slot: number;
@@ -71,8 +76,8 @@ export interface VaultData {
 export type VaultState =
   | { status: "loading" }
   | { status: "none" }
-  | { status: "locked" }
-  | { status: "unlocked"; data: VaultData }
+  | { status: "locked"; method: UnlockMethod }
+  | { status: "unlocked"; data: VaultData; method: UnlockMethod }
   | { status: "error"; message: string };
 
 export const vault = createStore<VaultState>({ status: "loading" });
@@ -105,9 +110,32 @@ function listen(): void {
 export async function initVault(): Promise<void> {
   listen();
   try {
-    vault.set((await loadBlob()) ? { status: "locked" } : { status: "none" });
+    const blob = await loadBlob();
+    vault.set(blob ? { status: "locked", method: methodOf(blob) } : { status: "none" });
   } catch {
     vault.set({ status: "error", message: "This browser does not allow IndexedDB here, so a vault cannot be stored." });
+  }
+}
+
+function methodOf(blob: unknown): UnlockMethod {
+  try {
+    return unlockMethod(blob).method;
+  } catch {
+    return "password"; // unreadable header: the password form reports what is wrong with it
+  }
+}
+
+const currentMethod = (): UnlockMethod => (key?.kdf.name === "webauthn-prf" ? "passkey" : "password");
+
+/** Open a passkey blob: one biometric prompt, then decrypt. */
+async function openWithPasskey(blob: unknown): Promise<{ key: VaultKey; plaintext: Uint8Array }> {
+  const m = unlockMethod(blob);
+  if (m.method !== "passkey") throw new Error("this vault opens with a password, not a passkey");
+  const secret = await passkeySecret(m.kdf);
+  try {
+    return await openWithKey(await keyFromPrf(secret, m.kdf), blob);
+  } finally {
+    secret.fill(0);
   }
 }
 
@@ -132,14 +160,29 @@ async function persist(data: VaultData): Promise<VaultBlob> {
 }
 
 function unlocked(data: VaultData): void {
-  vault.set({ status: "unlocked", data });
+  vault.set({ status: "unlocked", data, method: currentMethod() });
   touch();
 }
 
 export async function createVault(password: string): Promise<void> {
   if (await loadBlob()) throw new Error("a vault already exists in this browser");
   const cost = await calibrateKdf();
-  key = await createKey(password, cost);
+  await startVault(await createKey(password, cost));
+}
+
+/** New vault whose key comes from a new passkey (biometrics or device PIN). */
+export async function createVaultWithPasskey(): Promise<void> {
+  if (await loadBlob()) throw new Error("a vault already exists in this browser");
+  const { kdf, secret } = await createPasskey();
+  try {
+    await startVault(await keyFromPrf(secret, kdf));
+  } finally {
+    secret.fill(0);
+  }
+}
+
+async function startVault(newKey: VaultKey): Promise<void> {
+  key = newKey;
   const data: VaultData = {
     schema: 1,
     createdAt: new Date().toISOString(),
@@ -152,10 +195,11 @@ export async function createVault(password: string): Promise<void> {
   unlocked(data);
 }
 
-export async function unlock(password: string): Promise<void> {
+/** Unlock with the password, or with the passkey when `password` is null. */
+export async function unlock(password: string | null): Promise<void> {
   const blob = await loadBlob();
   if (!blob) throw new Error("there is no vault in this browser");
-  const opened = await open(password, blob);
+  const opened = password === null ? await openWithPasskey(blob) : await open(password, blob);
   try {
     const data = parseData(opened.plaintext);
     key = opened.key;
@@ -170,7 +214,20 @@ export function lock(): void {
   window.clearTimeout(lockTimer);
   key = null;
   const s = vault.get();
-  if (s.status === "unlocked") vault.set({ status: "locked" });
+  if (s.status === "unlocked") vault.set({ status: "locked", method: s.method });
+}
+
+/**
+ * Delete the vault stored in this browser, locked or not. Nothing can bring it back
+ * except a backup file and whatever opens that file. A passkey made for the vault stays
+ * in the device's password manager; it is useless without the vault and can be deleted there.
+ */
+export async function resetVault(): Promise<void> {
+  window.clearTimeout(lockTimer);
+  key = null;
+  await queue;
+  await deleteBlob();
+  vault.set({ status: "none" });
 }
 
 export function vaultData(): VaultData {
@@ -184,7 +241,7 @@ export function mutate(update: (data: VaultData) => VaultData): Promise<VaultDat
   const run = queue.then(async () => {
     const next = update(vaultData());
     await persist(next);
-    if (vault.get().status === "unlocked") vault.set({ status: "unlocked", data: next });
+    if (vault.get().status === "unlocked") vault.set({ status: "unlocked", data: next, method: currentMethod() });
     return next;
   });
   queue = run.catch(() => undefined);
@@ -202,15 +259,43 @@ export async function exportBackup(): Promise<{ filename: string; json: string }
   return { filename: `ckb-quantum-account-vault-${day}.json`, json: JSON.stringify(blob, null, 2) };
 }
 
-/** Restore a backup file (works on any origin or device). Replaces the stored vault. */
-export async function importBackup(fileText: string, password: string): Promise<void> {
+/**
+ * A copy of the vault encrypted with a password instead of the passkey. It opens in any
+ * browser on any site, and still opens if the passkey is lost or deleted.
+ */
+export async function exportPasswordBackup(password: string): Promise<{ filename: string; json: string }> {
+  const data = await mutate((d) => ({ ...d, backedUpRevision: d.keyRevision }));
+  const plaintext = new TextEncoder().encode(JSON.stringify(data));
+  try {
+    const blob = await seal(await createKey(password, await calibrateKdf()), plaintext);
+    const day = new Date().toISOString().slice(0, 10);
+    return { filename: `ckb-quantum-account-vault-${day}-password.json`, json: JSON.stringify(blob, null, 2) };
+  } finally {
+    plaintext.fill(0);
+  }
+}
+
+/** How a backup file is opened, or null if it is not a vault backup. */
+export function backupMethod(fileText: string): UnlockMethod | null {
+  try {
+    return unlockMethod(JSON.parse(fileText)).method;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Restore a backup file. Replaces the stored vault. A password backup works on any
+ * site or device; a passkey backup needs that passkey (`password` null).
+ */
+export async function importBackup(fileText: string, password: string | null): Promise<void> {
   let blob: unknown;
   try {
     blob = JSON.parse(fileText);
   } catch {
     throw new Error("the selected file is not a vault backup (not JSON)");
   }
-  const opened = await open(password, blob);
+  const opened = password === null ? await openWithPasskey(blob) : await open(password, blob);
   try {
     const data = parseData(opened.plaintext);
     key = opened.key;

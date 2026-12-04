@@ -2,18 +2,21 @@
  * Vault encryption. No UI, no storage: bytes in, blob out.
  *
  *   password --Argon2id(salt, calibrated cost)--> 256-bit key --AES-256-GCM--> ciphertext
+ *   passkey  --WebAuthn PRF(salt)--HKDF-SHA-256--> 256-bit key --AES-256-GCM--> ciphertext
  *
  * - A fresh random 96-bit nonce for every encryption.
  * - The whole header (format, version, KDF parameters, salt, nonce) is authenticated as
  *   AES-GCM additional data, so changing any of it makes decryption fail.
- * - The blob is self-contained and origin-independent: it is also the backup file.
+ * - The blob is self-contained: it is also the backup file. A password blob opens
+ *   anywhere. A passkey blob opens only where that passkey exists and only on the site
+ *   (WebAuthn relying party) it was made for.
  */
 import { argon2id } from "hash-wasm";
 
 export const VAULT_FORMAT = "ckb-quantum-account-vault";
 export const VAULT_VERSION = 1;
 
-export interface KdfParams {
+export interface PasswordKdf {
   name: "argon2id";
   /** memory in KiB */
   memoryKiB: number;
@@ -22,6 +25,22 @@ export interface KdfParams {
   /** base64, 16 bytes */
   salt: string;
 }
+
+/**
+ * Key from a passkey: the authenticator computes a secret from `salt` (WebAuthn PRF
+ * extension) after verifying the user. Nothing here is secret.
+ */
+export interface PasskeyKdf {
+  name: "webauthn-prf";
+  /** base64 credential ID of the passkey */
+  credentialId: string;
+  /** base64, 32 bytes: PRF input and HKDF salt */
+  salt: string;
+  /** WebAuthn relying party ID (the site's host name) the passkey belongs to */
+  rpId: string;
+}
+
+export type KdfParams = PasswordKdf | PasskeyKdf;
 
 export interface VaultHeader {
   format: typeof VAULT_FORMAT;
@@ -76,9 +95,11 @@ function unb64(text: unknown, what: string, length?: number): Uint8Array {
 /** Canonical header bytes: fixed field order, no whitespace. This is the AES-GCM AAD. */
 export function headerBytes(h: VaultHeader): Uint8Array {
   return new TextEncoder().encode(
-    JSON.stringify([
-      h.format, h.version, h.kdf.name, h.kdf.memoryKiB, h.kdf.iterations, h.kdf.parallelism, h.kdf.salt, h.cipher, h.nonce,
-    ]),
+    JSON.stringify(
+      h.kdf.name === "argon2id"
+        ? [h.format, h.version, h.kdf.name, h.kdf.memoryKiB, h.kdf.iterations, h.kdf.parallelism, h.kdf.salt, h.cipher, h.nonce]
+        : [h.format, h.version, h.kdf.name, h.kdf.credentialId, h.kdf.salt, h.kdf.rpId, h.cipher, h.nonce],
+    ),
   );
 }
 
@@ -91,17 +112,26 @@ function checkedHeader(blob: unknown): VaultBlob {
     throw new VaultError("version", `vault version ${String(b.version)} is not supported by this build`);
   }
   const k = b.kdf;
-  if (!k || k.name !== "argon2id" || b.cipher !== "AES-256-GCM" || k.parallelism !== 1) {
+  if (!k || b.cipher !== "AES-256-GCM") throw new VaultError("format", "unsupported vault algorithms");
+  if (k.name === "webauthn-prf") {
+    const id = unb64(k.credentialId, "passkey ID");
+    if (id.length < 1 || id.length > 1023) throw new VaultError("format", "passkey ID has the wrong length");
+    unb64(k.salt, "salt", 32);
+    if (typeof k.rpId !== "string" || k.rpId.length < 1 || k.rpId.length > 253) {
+      throw new VaultError("format", "vault file names no site for its passkey");
+    }
+  } else if (k.name === "argon2id" && k.parallelism === 1) {
+    if (
+      !Number.isInteger(k.memoryKiB) || !Number.isInteger(k.iterations) ||
+      k.memoryKiB < KDF_FLOOR.memoryKiB || k.iterations < KDF_FLOOR.iterations ||
+      k.memoryKiB > KDF_CEILING.memoryKiB || k.iterations > KDF_CEILING.iterations
+    ) {
+      throw new VaultError("parameters", "vault key-derivation parameters are outside the accepted range");
+    }
+    unb64(k.salt, "salt", 16);
+  } else {
     throw new VaultError("format", "unsupported vault algorithms");
   }
-  if (
-    !Number.isInteger(k.memoryKiB) || !Number.isInteger(k.iterations) ||
-    k.memoryKiB < KDF_FLOOR.memoryKiB || k.iterations < KDF_FLOOR.iterations ||
-    k.memoryKiB > KDF_CEILING.memoryKiB || k.iterations > KDF_CEILING.iterations
-  ) {
-    throw new VaultError("parameters", "vault key-derivation parameters are outside the accepted range");
-  }
-  unb64(k.salt, "salt", 16);
   unb64(b.nonce, "nonce", 12);
   if (typeof b.ciphertext !== "string") throw new VaultError("format", "vault file has no ciphertext");
   return b as VaultBlob;
@@ -113,7 +143,7 @@ export interface VaultKey {
   kdf: KdfParams;
 }
 
-async function derive(password: string, kdf: KdfParams): Promise<VaultKey> {
+async function derive(password: string, kdf: PasswordKdf): Promise<VaultKey> {
   const raw = await argon2id({
     password: password.normalize("NFKC"),
     salt: unb64(kdf.salt, "salt", 16),
@@ -194,12 +224,51 @@ export async function seal(key: VaultKey, plaintext: Uint8Array): Promise<VaultB
   return { ...header, ciphertext: b64(new Uint8Array(sealed)) };
 }
 
+const PRF_INFO = new TextEncoder().encode("ckb-quantum-account-vault/webauthn-prf/v1");
+
+/**
+ * Vault key from a passkey's PRF output (32 bytes). HKDF separates this use of the
+ * output from any other; the result is not extractable from WebCrypto.
+ */
+export async function keyFromPrf(prfOutput: Uint8Array, kdf: PasskeyKdf): Promise<VaultKey> {
+  if (prfOutput.length !== 32) throw new VaultError("parameters", "the passkey returned an unexpected secret length");
+  const ikm = await crypto.subtle.importKey("raw", prfOutput as BufferSource, "HKDF", false, ["deriveKey"]);
+  const aes = await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: unb64(kdf.salt, "salt", 32) as BufferSource, info: PRF_INFO as BufferSource },
+    ikm,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+  return { aes, kdf: { ...kdf } };
+}
+
+/** How a vault file is opened, read from its (unauthenticated until opened) header. */
+export function unlockMethod(blob: unknown): { method: "password" } | { method: "passkey"; kdf: PasskeyKdf } {
+  const b = checkedHeader(blob);
+  return b.kdf.name === "webauthn-prf" ? { method: "passkey", kdf: { ...b.kdf } } : { method: "password" };
+}
+
 /** Decrypt a blob with a password. Wrong password and tampering are indistinguishable. */
 export async function open(password: string, blob: unknown): Promise<{ key: VaultKey; plaintext: Uint8Array }> {
   const b = checkedHeader(blob);
+  if (b.kdf.name !== "argon2id") throw new VaultError("format", "this vault opens with a passkey, not a password");
   if (password.length === 0) throw new VaultError("decrypt", "wrong password, or the vault file was modified");
-  const key = await derive(password, { ...b.kdf });
-  const header: VaultHeader = { format: b.format, version: b.version, kdf: key.kdf, cipher: b.cipher, nonce: b.nonce };
+  return decrypt(await derive(password, { ...b.kdf }), b, "wrong password, or the vault file was modified");
+}
+
+/** Decrypt a passkey blob with the key derived from that passkey. */
+export async function openWithKey(key: VaultKey, blob: unknown): Promise<{ key: VaultKey; plaintext: Uint8Array }> {
+  const b = checkedHeader(blob);
+  if (b.kdf.name !== "webauthn-prf" || key.kdf.name !== "webauthn-prf") {
+    throw new VaultError("format", "this vault opens with a password, not a passkey");
+  }
+  return decrypt(key, b, "this passkey does not open the vault, or the vault file was modified");
+}
+
+async function decrypt(key: VaultKey, b: VaultBlob, failure: string): Promise<{ key: VaultKey; plaintext: Uint8Array }> {
+  // The header as stored is the additional data: a key derived for other parameters fails.
+  const header: VaultHeader = { format: b.format, version: b.version, kdf: b.kdf, cipher: b.cipher, nonce: b.nonce };
   try {
     const plain = await crypto.subtle.decrypt(
       {
@@ -214,7 +283,7 @@ export async function open(password: string, blob: unknown): Promise<{ key: Vaul
     return { key, plaintext: new Uint8Array(plain) };
   } catch (e) {
     if (e instanceof VaultError) throw e;
-    throw new VaultError("decrypt", "wrong password, or the vault file was modified");
+    throw new VaultError("decrypt", failure);
   }
 }
 

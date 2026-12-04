@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  KDF_FLOOR, VAULT_FORMAT, VaultError, createKey, headerBytes, looksLikeVault, open, scaleKdf, seal, type VaultBlob,
+  KDF_FLOOR, VAULT_FORMAT, VaultError, createKey, headerBytes, keyFromPrf, looksLikeVault, open, openWithKey, scaleKdf,
+  seal, unlockMethod, type PasskeyKdf, type PasswordKdf, type VaultBlob,
 } from "./crypto";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -18,7 +19,7 @@ describe("vault encryption", () => {
     const key = await createKey("correct horse", KDF_FLOOR);
     const blob = await seal(key, secret);
     expect(blob.format).toBe(VAULT_FORMAT);
-    expect(blob.kdf.memoryKiB).toBe(KDF_FLOOR.memoryKiB);
+    expect((blob.kdf as PasswordKdf).memoryKiB).toBe(KDF_FLOOR.memoryKiB);
     const opened = await open("correct horse", JSON.parse(JSON.stringify(blob)));
     expect(opened.plaintext).toEqual(secret);
     // The key recovered by `open` encrypts something the same password opens again.
@@ -49,10 +50,10 @@ describe("vault encryption", () => {
     // Nonce: decrypts with a different IV and different AAD.
     await expect(open("pw", { ...blob, nonce: flip(blob.nonce) })).rejects.toMatchObject({ kind: "decrypt" });
     // Salt: a different key.
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, salt: flip(blob.kdf.salt) } })).rejects.toMatchObject({ kind: "decrypt" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), salt: flip((blob.kdf as PasswordKdf).salt) } })).rejects.toMatchObject({ kind: "decrypt" });
     // Cost parameters: a different key, and they are in the AAD.
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, iterations: blob.kdf.iterations + 1 } })).rejects.toMatchObject({ kind: "decrypt" });
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, memoryKiB: blob.kdf.memoryKiB + 1024 } })).rejects.toMatchObject({ kind: "decrypt" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), iterations: (blob.kdf as PasswordKdf).iterations + 1 } })).rejects.toMatchObject({ kind: "decrypt" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), memoryKiB: (blob.kdf as PasswordKdf).memoryKiB + 1024 } })).rejects.toMatchObject({ kind: "decrypt" });
   });
 
   it("binds the header as additional data independently of the key", async () => {
@@ -66,7 +67,7 @@ describe("vault encryption", () => {
     const dec = (additionalData: BufferSource) =>
       crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData, tagLength: 128 }, key.aes, ct);
     expect(new Uint8Array(await dec(aad(blob)))).toEqual(secret);
-    await expect(dec(aad({ ...blob, kdf: { ...blob.kdf, iterations: 3 } }))).rejects.toThrow();
+    await expect(dec(aad({ ...blob, kdf: { ...(blob.kdf as PasswordKdf), iterations: 3 } }))).rejects.toThrow();
     await expect(dec(new Uint8Array(0))).rejects.toThrow();
   });
 
@@ -83,7 +84,7 @@ describe("vault encryption", () => {
     expect(nonces.size).toBe(64);
     expect(ciphertexts.size).toBe(64);
     const other = await createKey("pw", KDF_FLOOR);
-    expect(other.kdf.salt).not.toBe(key.kdf.salt);
+    expect((other.kdf as PasswordKdf).salt).not.toBe((key.kdf as PasswordKdf).salt);
   });
 
   it("rejects unknown versions and formats before deriving anything", async () => {
@@ -100,9 +101,9 @@ describe("vault encryption", () => {
 
   it("refuses key-derivation costs below the floor or above the ceiling", async () => {
     const blob = await seal(await createKey("pw", KDF_FLOOR), secret);
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, memoryKiB: 1024 } })).rejects.toMatchObject({ kind: "parameters" });
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, iterations: 1 } })).rejects.toMatchObject({ kind: "parameters" });
-    await expect(open("pw", { ...blob, kdf: { ...blob.kdf, memoryKiB: 64 * 1024 * 1024 } })).rejects.toMatchObject({ kind: "parameters" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), memoryKiB: 1024 } })).rejects.toMatchObject({ kind: "parameters" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), iterations: 1 } })).rejects.toMatchObject({ kind: "parameters" });
+    await expect(open("pw", { ...blob, kdf: { ...(blob.kdf as PasswordKdf), memoryKiB: 64 * 1024 * 1024 } })).rejects.toMatchObject({ kind: "parameters" });
     await expect(createKey("pw", { memoryKiB: 8, iterations: 1 })).rejects.toMatchObject({ kind: "parameters" });
     await expect(createKey("", KDF_FLOOR)).rejects.toMatchObject({ kind: "parameters" });
   });
@@ -117,5 +118,64 @@ describe("vault encryption", () => {
     expect(fast.memoryKiB).toBe(256 * 1024);
     expect(fast.iterations).toBeGreaterThan(2);
     expect(fast.iterations).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("vault encryption with a passkey", () => {
+  const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+  const kdf: PasskeyKdf = {
+    name: "webauthn-prf",
+    credentialId: b64(new Uint8Array(32).fill(7)),
+    salt: b64(new Uint8Array(32).fill(9)),
+    rpId: "example.test",
+  };
+  const prf = new Uint8Array(32).fill(0x42);
+
+  it("round-trips with the key derived from the passkey secret", async () => {
+    const blob = await seal(await keyFromPrf(prf, kdf), secret);
+    expect(blob.kdf).toEqual(kdf);
+    expect(unlockMethod(blob)).toEqual({ method: "passkey", kdf });
+    const opened = await openWithKey(await keyFromPrf(prf, kdf), JSON.parse(JSON.stringify(blob)));
+    expect(opened.plaintext).toEqual(secret);
+    expect(JSON.stringify(blob)).not.toContain("11".repeat(32));
+  });
+
+  it("rejects another passkey secret, and a secret of the wrong length", async () => {
+    const blob = await seal(await keyFromPrf(prf, kdf), secret);
+    const other = new Uint8Array(32).fill(0x43);
+    await expect(openWithKey(await keyFromPrf(other, kdf), blob)).rejects.toMatchObject({ kind: "decrypt" });
+    await expect(keyFromPrf(new Uint8Array(31), kdf)).rejects.toMatchObject({ kind: "parameters" });
+  });
+
+  it("derives a different key for a different salt", async () => {
+    const blob = await seal(await keyFromPrf(prf, kdf), secret);
+    const salted = { ...kdf, salt: b64(new Uint8Array(32).fill(10)) };
+    await expect(openWithKey(await keyFromPrf(prf, salted), blob)).rejects.toMatchObject({ kind: "decrypt" });
+  });
+
+  it("authenticates the passkey ID, the site and the nonce with the right key", async () => {
+    const key = await keyFromPrf(prf, kdf);
+    const blob = await seal(key, secret);
+    const moved = { ...blob, kdf: { ...kdf, rpId: "evil.test" } };
+    await expect(openWithKey(key, moved)).rejects.toMatchObject({ kind: "decrypt" });
+    const swapped = { ...blob, kdf: { ...kdf, credentialId: b64(new Uint8Array(32).fill(8)) } };
+    await expect(openWithKey(key, swapped)).rejects.toMatchObject({ kind: "decrypt" });
+    await expect(openWithKey(key, { ...blob, nonce: flip(blob.nonce) })).rejects.toMatchObject({ kind: "decrypt" });
+  });
+
+  it("keeps the two methods apart", async () => {
+    const passkeyBlob = await seal(await keyFromPrf(prf, kdf), secret);
+    await expect(open("any password", passkeyBlob)).rejects.toMatchObject({ kind: "format" });
+    const passwordBlob = await seal(await createKey("pw", KDF_FLOOR), secret);
+    expect(unlockMethod(passwordBlob)).toEqual({ method: "password" });
+    await expect(openWithKey(await keyFromPrf(prf, kdf), passwordBlob)).rejects.toMatchObject({ kind: "format" });
+  });
+
+  it("rejects malformed passkey headers", async () => {
+    const blob = await seal(await keyFromPrf(prf, kdf), secret);
+    expect(() => unlockMethod({ ...blob, kdf: { ...kdf, salt: b64(new Uint8Array(16)) } })).toThrow(VaultError);
+    expect(() => unlockMethod({ ...blob, kdf: { ...kdf, rpId: "" } })).toThrow(VaultError);
+    expect(() => unlockMethod({ ...blob, kdf: { ...kdf, credentialId: "" } })).toThrow(VaultError);
+    expect(() => unlockMethod({ ...blob, kdf: { ...kdf, name: "something" } })).toThrow(VaultError);
   });
 });

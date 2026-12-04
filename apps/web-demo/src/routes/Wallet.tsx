@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ccc } from "@ckb-ccc/core";
 import { algorithmName, operationName, scriptFromPacked, suiteOf, testnetAddress } from "@ckb-quantum-account/sdk";
 import { DeploymentBadge } from "../components/NetworkPanel";
@@ -20,9 +20,11 @@ import {
 } from "../lib/wallet";
 import { href } from "../router";
 import {
-  AUTO_LOCK_MS, backupCurrent, createVault, exportBackup, importBackup, lock, unlock, vault,
-  type AccountRecord, type VaultData,
+  AUTO_LOCK_MS, backupCurrent, backupMethod, createVault, createVaultWithPasskey, exportBackup, exportPasswordBackup,
+  importBackup, lock, resetVault, unlock, vault,
+  type AccountRecord, type UnlockMethod, type VaultData,
 } from "../vault/session";
+import { passkeyAvailable } from "../vault/passkey";
 
 const SIGNING = "Building and signing (SLH-DSA signatures take a few seconds)";
 
@@ -35,18 +37,68 @@ async function approve(live: Live, build: () => Promise<Proposal>): Promise<void
 
 // ------------------------------------------------------------------ vault forms
 
+/** null while the check is running. */
+function usePasskeyAvailable(): boolean | null {
+  const [available, setAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void passkeyAvailable().then((a) => { if (live) setAvailable(a); });
+    return () => { live = false; };
+  }, []);
+  return available;
+}
+
 function CreateVault() {
+  const passkey = usePasskeyAvailable();
+  const action = useAction();
+  if (passkey === null) return <div className="card"><Spinner label="Checking what this device can use to protect a vault" /></div>;
+  if (!passkey) return <CreatePasswordVault />;
+  return (
+    <>
+      <section className="card accent" aria-labelledby="cp-title">
+        <h3 id="cp-title">Create a vault with a passkey</h3>
+        <p className="muted small prose">
+          The vault holds your account keys and the fee wallet key. With a passkey it is unlocked by this device's
+          fingerprint, face or screen lock: there is no password to remember. The passkey produces the encryption key
+          (WebAuthn PRF, then AES-256-GCM); it does not sign transactions, the post-quantum keys inside the vault do.
+        </p>
+        <p className="muted small prose">
+          The vault opens only where this passkey exists. If the passkey is deleted, or does not sync to a new device,
+          only a password-protected backup copy can restore the keys. You can export one after creating the vault.
+        </p>
+        <div>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!!action.busy}
+            data-testid="vault-create-passkey"
+            onClick={() => void action.run("Waiting for the passkey", async () => { await createVaultWithPasskey(); })}
+          >
+            Create vault with a passkey
+          </button>
+        </div>
+        <ActionStatus action={action} />
+      </section>
+      <details>
+        <summary data-testid="vault-password-option">Use a password instead</summary>
+        <CreatePasswordVault />
+      </details>
+    </>
+  );
+}
+
+function CreatePasswordVault() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const action = useAction();
   return (
     <section className="card accent" aria-labelledby="cv-title">
-      <h3 id="cv-title">Create a vault in this browser</h3>
+      <h3 id="cv-title">Create a vault with a password</h3>
       <p className="muted small prose">
         The vault holds your account keys and the fee wallet key, encrypted with a key derived from your password
-        (Argon2id, then AES-256-GCM). It never leaves this device unless you export a backup. There is no password
-        reset: without the password and a backup file the keys are gone.
+        (Argon2id, then AES-256-GCM). It never leaves this device unless you export a backup. The password cannot be
+        recovered: without it the keys are gone, and all you can do is reset the vault and start again.
       </p>
       <form
         className="stack"
@@ -71,9 +123,29 @@ function CreateVault() {
   );
 }
 
-function Unlock() {
+function Unlock({ method }: { method: UnlockMethod }) {
   const [password, setPassword] = useState("");
   const action = useAction();
+  if (method === "passkey") {
+    return (
+      <section className="card accent" aria-labelledby="ul-title">
+        <h3 id="ul-title">Unlock your vault</h3>
+        <p className="muted small">This vault is protected by a passkey on this device.</p>
+        <div>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!!action.busy}
+            data-testid="vault-unlock-passkey"
+            onClick={() => void action.run("Waiting for the passkey", async () => { await unlock(null); })}
+          >
+            Unlock with the passkey
+          </button>
+        </div>
+        <ActionStatus action={action} />
+      </section>
+    );
+  }
   return (
     <section className="card accent" aria-labelledby="ul-title">
       <h3 id="ul-title">Unlock your vault</h3>
@@ -95,18 +167,58 @@ function Unlock() {
   );
 }
 
+/** Delete the stored vault without unlocking it: the way out of a lost password or passkey. */
+function Reset({ method }: { method: UnlockMethod }) {
+  const [agreed, setAgreed] = useState(false);
+  const action = useAction();
+  return (
+    <section className="card" aria-labelledby="rv-title">
+      <h3 id="rv-title">Reset: delete this vault</h3>
+      <p className="muted small prose">
+        Use this if you cannot unlock the vault. It deletes the encrypted vault from this browser so you can create a
+        new one. Nothing on the chain changes: accounts whose keys were only in this vault stay where they are, and
+        their funds and the fee wallet's balance can no longer be moved by anyone unless you have a backup file you
+        can open.
+      </p>
+      {method === "passkey" && (
+        <p className="muted small prose">
+          The passkey itself stays in your device's password manager. It is useless without the vault; delete it there.
+        </p>
+      )}
+      <label className="check">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} data-testid="vault-reset-confirm" />
+        <span>I understand that the keys in this vault are deleted for good and cannot be recovered without a backup.</span>
+      </label>
+      <div>
+        <button
+          type="button"
+          className="btn danger"
+          disabled={!agreed || !!action.busy}
+          data-testid="vault-reset"
+          onClick={() => void action.run("Deleting the vault", async () => { await resetVault(); })}
+        >
+          Delete the vault and start again
+        </button>
+      </div>
+      <ActionStatus action={action} />
+    </section>
+  );
+}
+
 function Restore({ replacing }: { replacing: boolean }) {
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [method, setMethod] = useState<UnlockMethod | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const action = useAction();
   return (
     <section className="card" aria-labelledby="rs-title">
       <h3 id="rs-title">Restore from a backup file</h3>
       <p className="muted small prose">
-        A backup is the encrypted vault itself. It opens with the password it was made with, in any browser, on any
-        device and from any address this application is served from.
+        A backup is the encrypted vault itself. A password backup opens with the password it was made with, in any
+        browser, on any device and from any address this application is served from. A passkey backup opens only with
+        that passkey, on this site.
       </p>
       <form
         className="stack"
@@ -116,24 +228,34 @@ function Restore({ replacing }: { replacing: boolean }) {
             const f = file.current?.files?.[0];
             if (!f) throw new Error("Choose a backup file first.");
             if (f.size > 4 * 1024 * 1024) throw new Error("That file is too large to be a vault backup.");
-            await importBackup(await f.text(), password);
+            const text = await f.text();
+            await importBackup(text, backupMethod(text) === "passkey" ? null : password);
             setPassword("");
           });
         }}
       >
         <div className="field">
           <label htmlFor="backup-file">Backup file</label>
-          <input id="backup-file" ref={file} type="file" accept="application/json,.json" data-testid="restore-file" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")} />
-          {fileName && <span className="help">Selected: {fileName}</span>}
+          <input id="backup-file" ref={file} type="file" accept="application/json,.json" data-testid="restore-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              setFileName(f?.name ?? "");
+              setMethod(null);
+              if (f && f.size <= 4 * 1024 * 1024) void f.text().then((t) => setMethod(backupMethod(t)));
+            }}
+          />
+          {fileName && <span className="help">Selected: {fileName}{method === "passkey" ? " (opens with a passkey)" : ""}</span>}
         </div>
-        <Field label="Password of the backup" type="password" value={password} onChange={setPassword} autoComplete="current-password" name="backup-password" />
+        {method !== "passkey" && (
+          <Field label="Password of the backup" type="password" value={password} onChange={setPassword} autoComplete="current-password" name="backup-password" />
+        )}
         {replacing && (
           <label className="check">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>Replace the vault stored in this browser with the backup. Keys that exist only in the current vault will be lost.</span>
           </label>
         )}
-        <div><button type="submit" className="btn ghost" disabled={!!action.busy || !password || (replacing && !agreed)} data-testid="restore-submit">Restore backup</button></div>
+        <div><button type="submit" className="btn ghost" disabled={!!action.busy || (method !== "passkey" && !password) || (replacing && !agreed)} data-testid="restore-submit">Restore backup</button></div>
         <ActionStatus action={action} />
       </form>
     </section>
@@ -176,7 +298,44 @@ function BackupGate({ children }: { children: ReactNode }) {
   );
 }
 
-function VaultBar({ data }: { data: VaultData }) {
+/** For a passkey vault: a backup that does not depend on the passkey. */
+function PasswordCopy() {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const action = useAction();
+  return (
+    <details>
+      <summary data-testid="password-copy-section">Export a password-protected copy</summary>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (password.length < 10) return setProblem("Use at least 10 characters. A long passphrase is best.");
+          if (password !== confirm) return setProblem("The two passwords do not match.");
+          setProblem(null);
+          void action.run("Encrypting the copy", async () => {
+            const { filename, json } = await exportPasswordBackup(password);
+            downloadText(filename, json);
+            setPassword("");
+            setConfirm("");
+          });
+        }}
+      >
+        <p className="muted small prose">
+          The ordinary backup of this vault opens only with its passkey. This copy opens with a password instead, in any
+          browser, so the keys survive a lost phone or a deleted passkey. Keep the file and the password apart.
+        </p>
+        <Field label="Password for the copy" type="password" value={password} onChange={setPassword} autoComplete="new-password" name="copy-password" help="At least 10 characters." />
+        <Field label="Repeat the password" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" name="copy-confirm" error={problem} />
+        <div><button type="submit" className="btn ghost" disabled={!!action.busy} data-testid="password-copy-export">Export the copy</button></div>
+        <ActionStatus action={action} />
+      </form>
+    </details>
+  );
+}
+
+function VaultBar({ data, method }: { data: VaultData; method: UnlockMethod }) {
   const backup = useBackup();
   const current = backupCurrent(data);
   return (
@@ -185,6 +344,7 @@ function VaultBar({ data }: { data: VaultData }) {
         <div className="row">
           <h3>Vault</h3>
           <Badge tone="ok">unlocked</Badge>
+          <span data-testid="vault-method"><Badge tone="info">{method}</Badge></span>
           <span data-testid="backup-status">{current ? <Badge tone="ok">backup current</Badge> : <Badge tone="warn">keys not backed up</Badge>}</span>
         </div>
         <div className="row">
@@ -197,6 +357,7 @@ function VaultBar({ data }: { data: VaultData }) {
         unlocked; a browser cannot reliably erase memory, so close the tab when you are done.
       </p>
       <ActionStatus action={backup.action} />
+      {method === "passkey" && <PasswordCopy />}
     </section>
   );
 }
@@ -680,14 +841,14 @@ function Account({ live, rec }: { live: Live; rec: AccountRecord }) {
 
 // ------------------------------------------------------------------ page
 
-function Unlocked({ data }: { data: VaultData }) {
+function Unlocked({ data, method }: { data: VaultData; method: UnlockMethod }) {
   const d = useStore(deployment);
   const live = d.phase === "live" ? d : null;
   const action = useAction();
   const hasDraft = data.accounts.some((a) => a.kind === "standard" && (!a.identity || a.pendingCreate));
   return (
     <>
-      <VaultBar data={data} />
+      <VaultBar data={data} method={method} />
       {(d.phase === "unavailable" || d.phase === "failed") && (
         <Callout tone="warn" title="Deployment unavailable: accounts cannot be created or used">
           <span data-testid="wallet-unavailable">{d.reason}</span> Your vault and its fee wallet address work; anything that needs the chain is switched off rather than simulated.
@@ -739,8 +900,14 @@ export function Wallet() {
       {v.status === "loading" && <div className="card"><Spinner label="Looking for a vault in this browser" /></div>}
       {v.status === "error" && <Callout tone="err" title="A vault cannot be used here">{errorText(v.message)}</Callout>}
       {v.status === "none" && <><CreateVault /><Restore replacing={false} /></>}
-      {v.status === "locked" && <><Unlock /><details><summary>Restore a different vault from a backup</summary><Restore replacing /></details></>}
-      {v.status === "unlocked" && <Unlocked data={v.data} />}
+      {v.status === "locked" && (
+        <>
+          <Unlock method={v.method} />
+          <details><summary>Restore a different vault from a backup</summary><Restore replacing /></details>
+          <details><summary data-testid="vault-reset-section">Cannot unlock? Reset the vault</summary><Reset method={v.method} /></details>
+        </>
+      )}
+      {v.status === "unlocked" && <Unlocked data={v.data} method={v.method} />}
     </>
   );
 }
