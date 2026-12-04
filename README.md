@@ -55,7 +55,9 @@ delayed finalize) and a verifier replacement
 records a recovery cancelled by the everyday keys
 (`packages/account-sdk/testnet/cancel.testnet.ts`).
 `deploy/testnet-browser-recovery-proof.json` records recovery, a cancel by the everyday
-keys and a delayed finalize done through the published site. The other 13 verifier binaries are
+keys and a delayed finalize done through the published site.
+`deploy/testnet-browser-rotate-proof.json` records a key rotation, a restore from backup in
+a fresh browser profile and a spend from the restored vault, also through the site. The other 13 verifier binaries are
 built and hash-pinned but not deployed.
 
 Web app: https://toastmanau.github.io/ckb-pqr-passkey/ (testnet only), published by

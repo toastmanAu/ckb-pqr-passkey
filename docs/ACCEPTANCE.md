@@ -228,8 +228,25 @@ signing slots were read back from the node with the SDK, and every proof verifie
 
 The finalize button was disabled while the 6-block demo delay had not passed. No console
 errors. An early finalize was not sent to the node from the page (the SDK run above did
-that). Not done through the published site: rotation, verifier upgrade, restore from
-backup, the migration lab, any browser other than Chromium, any physical device.
+that).
+
+Rotation and restore through the published site (build `0.8.1+b5c8a744c0`, headless
+Chromium, script `apps/web-demo/e2e-live/rotate-restore.spec.ts`, evidence
+`deploy/testnet-browser-rotate-proof.json`). The backup taken after the new key was staged
+was restored in a fresh browser profile sharing no storage with the first; the restored
+vault then signed a spend, so the rotated key is in the backup and usable.
+
+| Step | Transaction | Block | Proofs from slots |
+|---|---|---|---|
+| CREATE | `0xa5410af919521ea4f2ab1906771b14748590b3b923a8d184249934d85b8ba7d2` | 23,274,132 | 1, 2 |
+| ROTATE slot 1 | `0xe22561035e589c451ca04ffa65dd565d66118d05e0729a5c9aad54c644731631` | 23,274,135 | 1, 2 authorize; new 1 enrols |
+| Deposit 300 CKB (restored vault) | `0xaf3b377d3479816598704bfb116257ca1b8e6f8989341b1463e23ad9a67acc5f` | 23,274,140 | fee wallet |
+| SPEND 100 CKB (restored vault) | `0xb02cac320f9ebee233459f40afa23365b47072380c978236b9dca515a6fb8c57` | 23,274,144 | 1, 2 |
+
+No console errors. Not tested: that the backup from before the rotation can no longer
+sign for slot 1, and restore through the passkey vault. Not done through the published
+site: verifier upgrade, the migration lab, any browser other than Chromium, any physical
+device.
 
 Recovery and upgrade run on testnet (`deploy/testnet-upgrades-proof.json`, script
 `packages/account-sdk/testnet/upgrades.testnet.ts`), account

@@ -1,0 +1,56 @@
+{
+  "site": "https://toastmanau.github.io/ckb-pqr-passkey/",
+  "browser": "Chromium (Playwright, headless)",
+  "started": "2026-12-04T07:25:34.265Z",
+  "steps": [
+    {
+      "step": "fund the fee wallet (outside the page)",
+      "tx_hash": "0x497b3d7529e5032d65142a68d274a214f87cdae408dcfd6f4cae5fdee184c1de",
+      "confirmation": ""
+    },
+    {
+      "step": "create",
+      "tx_hash": "0xa5410af919521ea4f2ab1906771b14748590b3b923a8d184249934d85b8ba7d2",
+      "confirmation": "Block 23274132",
+      "operation": 8,
+      "signed_by_slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "step": "rotate the key in slot 1",
+      "tx_hash": "0xe22561035e589c451ca04ffa65dd565d66118d05e0729a5c9aad54c644731631",
+      "confirmation": "Block 23274135, 1 confirmation(s) (node-reported)",
+      "operation": 2,
+      "signed_by_slots": [
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "step": "deposit from the fee wallet (restored vault)",
+      "tx_hash": "0xaf3b377d3479816598704bfb116257ca1b8e6f8989341b1463e23ad9a67acc5f",
+      "confirmation": "Block 23274140, 1 confirmation(s) (node-reported)"
+    },
+    {
+      "step": "spend from the restored vault with the rotated key",
+      "tx_hash": "0xb02cac320f9ebee233459f40afa23365b47072380c978236b9dca515a6fb8c57",
+      "confirmation": "Block 23274144",
+      "operation": 1,
+      "signed_by_slots": [
+        1,
+        2
+      ]
+    }
+  ],
+  "build_id": "0.8.1+b5c8a744c0",
+  "fee_wallet_address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqfhc3wrv9wxf47umut0cz3udfa5nwm5x2s6qmwyx",
+  "account_address": "ckt1qqjhmd7pn7zu5a2qc3s4zngctz64twwc7h0f8d3uxke3mrwkj0fjcpqpc77h03tnuw06r32z2cxn5whgnpydlxe4zy3y6x3h3fxy8sk4llnqsyyhd7",
+  "public_view": "#/account/c7bd77c573e39fa1c542560d3a3ae89848df9b3511224d1a378a4c43c2d5ffe6",
+  "restored_in_fresh_profile": true,
+  "final_state_sequence": "1",
+  "finished": "2026-12-04T07:28:05.183Z",
+  "console_errors": []
+}
