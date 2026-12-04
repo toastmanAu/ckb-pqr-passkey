@@ -97,3 +97,5 @@ export const SINCE_RELATIVE_BLOCKS = 0x8000_0000_0000_0000n;
 
 /** Capability bits for the four always-enabled operations (1, 2, 6, 7). */
 export const CAPS_NO_RECOVERY = 0x63;
+/** Capability bit for RECOVERY_CANCEL (operation 4). Valid only once recovery is enabled. */
+export const CAP_RECOVERY_CANCEL = 0x08;

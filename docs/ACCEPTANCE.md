@@ -124,7 +124,9 @@ backup in a fresh browser context showing the rotated account. Zero console erro
 under the production CSP shape. The production build is checked for devnet paths, key
 references, loopback addresses, source maps, analytics and CDNs
 (`apps/web-demo/scripts/check-dist.mjs`).
-Missing: all of it on public testnet; the recovery wizard, fee-wallet send, QR and
+A second browser test covers recovery on the dev chain: enable it, grant the everyday
+keys the cancel permission (a second policy upgrade), start a recovery and cancel it.
+Missing: all of it on public testnet; recovery finalize, fee-wallet send, QR and
 "send everything" paths have no browser test; no telemetry audit beyond the dist check.
 
 Vault access (added after the handoff, which specified a password only): the vault key

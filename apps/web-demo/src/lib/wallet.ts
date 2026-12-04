@@ -7,7 +7,7 @@
  */
 import { ccc } from "@ckb-ccc/core";
 import {
-  ALG, CAPS_NO_RECOVERY, MLDSA_SETS, OP, SLH_SETS, algorithmInfo, buildCreate, buildSpend, buildTransition,
+  ALG, CAP_RECOVERY_CANCEL, CAPS_NO_RECOVERY, MLDSA_SETS, OP, SLH_SETS, algorithmInfo, buildCreate, buildSpend, buildTransition,
   entryFor, finalizeSince, findState, generateKey, listAssets, nextState, operationName, pendingState, provenFee,
   scriptFromPacked, stateCapacity, suiteOf, uniformPolicies,
   type AlgorithmInfo, type CodeCell, type EntryJson, type KeyPublic, type Manifest, type ReceiptStep, type SlotKey,
@@ -73,6 +73,25 @@ export function authKeys(rec: AccountRecord, state: StateJson, operation: number
   const held = eligible.map((e) => keyForEntry(rec, e)).filter((k): k is StoredKey => !!k);
   if (held.length === 0) throw new Error(`this vault holds no key that may authorize ${operationName(operation)}`);
   return held.map(slotKey);
+}
+
+/**
+ * The fewest held keys that still meet the operation's policy: one per family, lowest
+ * slot first (everyday keys before recovery keys). Falls back to every held key when the
+ * policy needs more. Each proof left out saves millions of cycles.
+ */
+async function leastAuthKeys(rec: AccountRecord, state: StateCell, operation: number): Promise<SlotKey[]> {
+  const all = authKeys(rec, state.parsed, operation);
+  const familyOf = (slot: number) => state.parsed.entries.find((e) => e.slot === slot)!.family;
+  const seen = new Set<number>();
+  const few = [...all].sort((a, b) => a.slot - b.slot).filter((k) => !seen.has(familyOf(k.slot)) && !!seen.add(familyOf(k.slot)));
+  if (few.length === all.length) return all;
+  try {
+    await core.call("checkAuthorization", { state: state.bytes, operation, slots: few.map((k) => k.slot) });
+    return few;
+  } catch {
+    return all;
+  }
 }
 
 export const holdsAllKeys = (rec: AccountRecord, state: StateJson): boolean =>
@@ -319,7 +338,7 @@ async function transition(
   const built = await buildTransition({
     core, client: live.client, manifest: live.manifest, funder: feeSigner(live), identity: rec.identity,
     state: view.state, operation, successor,
-    authKeys: authKeys(rec, view.state.parsed, operation),
+    authKeys: await leastAuthKeys(rec, view.state, operation),
     enrollKeys: await enrollKeys(rec, view.state, operation, successor),
     since: meta.since, extraCode: meta.extraCode,
   });
@@ -404,6 +423,33 @@ export async function proposeRecoverySetup(live: Live, localId: string, view: Ac
   });
 }
 
+/** True when every everyday key (one that may spend) may also cancel a pending recovery. */
+export const everydayCanCancel = (state: StateJson): boolean =>
+  state.entries.filter((e) => e.capabilities & 1).every((e) => (e.capabilities & CAP_RECOVERY_CANCEL) !== 0);
+
+/**
+ * Give the everyday keys the right to cancel a pending recovery. This is its own
+ * transaction: an entry whose capabilities change must prove possession again, and doing
+ * that together with enrolling the two recovery keys would be six proofs, more than the
+ * node's cycle limit allows. The bit cannot be set at creation either, because a
+ * capability is only valid for an operation the account has enabled.
+ */
+export async function proposeGrantCancel(live: Live, localId: string, view: AccountView): Promise<Proposal> {
+  const parsed = view.state.parsed;
+  if (parsed.recoveryDelay === null) throw new Error("recovery is not enabled on this account");
+  if (everydayCanCancel(parsed)) throw new Error("the everyday keys can already cancel a recovery");
+  const successor = nextState(parsed);
+  successor.entries = successor.entries.map((e) =>
+    e.capabilities & 1 ? { ...e, capabilities: e.capabilities | CAP_RECOVERY_CANCEL } : e,
+  );
+  return transition(live, localId, view, OP.POLICY_UPGRADE, successor, {
+    title: "Let the everyday keys cancel a recovery",
+    label: "Everyday keys may cancel a recovery",
+    explanation:
+      "Adds one permission to the everyday keys: cancelling a pending recovery. No key changes. The everyday keys authorize the change and prove possession again, because their entries change: four proofs.",
+  });
+}
+
 /** Fresh everyday keys for the proposed post-recovery state. */
 export async function stageRecoveryProposal(localId: string, view: AccountView): Promise<void> {
   const keys: StoredKey[] = [];
@@ -442,7 +488,7 @@ export async function proposeRecoveryCancel(live: Live, localId: string, view: A
   return transition(live, localId, view, OP.RECOVERY_CANCEL, restored, {
     title: "Cancel recovery",
     label: "Recovery cancelled",
-    explanation: "Restores the active configuration unchanged. In this account layout only the recovery keys may cancel.",
+    explanation: "Restores the active configuration unchanged. Signed by the everyday keys when they hold the cancel permission and this vault has them, otherwise by the recovery keys.",
   }, (a) => ({ ...a, recovery: null, keys: a.keys }));
 }
 

@@ -95,3 +95,54 @@ test("create, fund, spend, rotate, lock and restore on the local chain", async (
 
   expect(errors).toEqual([]);
 });
+
+test("recovery: enable, let everyday keys cancel, start and cancel on the local chain", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/#/wallet");
+  await page.getByLabel("Vault password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Repeat the password").fill(PASSWORD);
+  await page.getByTestId("vault-create").click();
+  await page.getByTestId("create-account").click();
+  const exportBackup = async (testId: string) => {
+    const download = page.waitForEvent("download");
+    await page.getByTestId(testId).first().click();
+    await download;
+    await expect(page.getByTestId("backup-status")).toContainText("backup current");
+  };
+  await exportBackup("backup-export-gate");
+  await page.getByTestId("dev-faucet-fee").click();
+  await expect(page.getByTestId("create-review")).toBeEnabled();
+  await page.getByTestId("create-review").click();
+  await approve(page, /create/i);
+  const card = page.getByTestId("account-card");
+  await expect(card.getByTestId("account-sequence")).toHaveText("0");
+
+  // Enable recovery: two new keys, backed up before they go on chain.
+  await page.getByTestId("recovery-section").click();
+  await page.getByTestId("recovery-prepare").click();
+  await exportBackup("backup-export-gate");
+  await page.getByTestId("staged-review").click();
+  await approve(page, /policy_upgrade/i);
+  await expect(card.getByTestId("account-sequence")).toHaveText("1");
+
+  // Until the second step the page says the everyday keys cannot cancel.
+  await expect(page.getByTestId("recovery-enabled")).toContainText("Only the recovery keys can cancel");
+  await page.getByTestId("recovery-grant-cancel").click();
+  await approve(page, /policy_upgrade/i);
+  await expect(card.getByTestId("account-sequence")).toHaveText("2");
+  await expect(page.getByTestId("recovery-grant-cancel")).toHaveCount(0);
+  await expect(page.getByTestId("recovery-enabled")).toContainText("everyday keys and the recovery keys can each cancel");
+
+  // Start a recovery, then cancel it.
+  await page.getByTestId("recovery-start").click();
+  await exportBackup("backup-export-gate");
+  await page.getByTestId("staged-review").click();
+  await approve(page, /recovery_init/i);
+  await expect(page.getByTestId("recovery-pending")).toBeVisible();
+  await page.getByTestId("recovery-cancel").click();
+  await approve(page, /recovery_cancel/i);
+  await expect(page.getByTestId("recovery-enabled")).toBeVisible();
+  await expect(card.getByTestId("account-sequence")).toHaveText("4");
+
+  expect(errors).toEqual([]);
+});

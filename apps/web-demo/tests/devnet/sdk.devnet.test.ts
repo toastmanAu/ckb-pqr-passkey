@@ -257,4 +257,49 @@ describe("recovery start and cancel", () => {
     expect(state.parsed.status).toBe(0);
     expect(state.parsed.sequence).toBe("3");
   });
+
+  it("grants the everyday keys the cancel permission; they then cancel a recovery alone", async () => {
+    let state = await findState(core, client, identity);
+    const active: StateJson = { ...nextState(state.parsed, 0n), pendingCommitment: null };
+    const granted = nextState(active);
+    granted.entries[0] = await entry(1, 0x6b);
+    granted.entries[1] = await entry(2, 0x6b);
+    // The entries change, so the same keys prove possession again: 2 + 2 proofs.
+    const grant = await buildTransition({
+      core, client, manifest, funder, identity, state, operation: OP.POLICY_UPGRADE, successor: granted,
+      authKeys: pick(1, 2), enrollKeys: pick(1, 2),
+    });
+    await expectAllValid(await commit(grant.tx), OP.POLICY_UPGRADE, 4);
+
+    state = await findState(core, client, identity);
+    const proposal = nextState(granted, 2n);
+    proposal.entries[0] = await entry(1, 0x6b, mldsa65());
+    proposal.entries[1] = await entry(2, 0x6b, slh192());
+    const pending = await pendingState(core, granted, proposal);
+    const init = await buildTransition({
+      core, client, manifest, funder, identity, state, operation: OP.RECOVERY_INIT, successor: pending,
+      authKeys: pick(3, 4), enrollKeys: [],
+    });
+    await expectAllValid(await commit(init.tx), OP.RECOVERY_INIT, 2);
+
+    state = await findState(core, client, identity);
+    expect(state.parsed.status).toBe(1);
+    const cancel = await buildTransition({
+      core, client, manifest, funder, identity, state, operation: OP.RECOVERY_CANCEL, successor: nextState(pending),
+      authKeys: pick(1, 2), enrollKeys: [],
+    });
+    const action = await expectAllValid(await commit(cancel.tx), OP.RECOVERY_CANCEL, 2);
+    expect(action.proofs.map((p) => p.slot).sort()).toEqual([1, 2]);
+    state = await findState(core, client, identity);
+    expect(state.parsed.status).toBe(0);
+    expect(state.parsed.sequence).toBe("6");
+    // The permission does not let the everyday keys start or finish a recovery.
+    await expect(
+      buildTransition({
+        core, client, manifest, funder, identity, state, operation: OP.RECOVERY_INIT,
+        successor: await pendingState(core, nextState(pending), nextState(nextState(pending), 2n)),
+        authKeys: pick(1, 2), enrollKeys: [],
+      }),
+    ).rejects.toThrow(/\(6[0-9]\)/);
+  });
 });

@@ -13,8 +13,8 @@ import {
 import { useStore } from "../lib/store";
 import { requestApproval, type Proposal } from "../lib/txflow";
 import {
-  CKB, DEMO_RECOVERY_DELAY, draftAccount, draftStateCapacity, discardDraft, feeAddress, feeLock, holdsAllKeys, loadAccount,
-  parseTestnetAddress, proposeCreate, proposeFeeTransfer, proposeRecoveryCancel, proposeRecoveryFinalize,
+  CKB, DEMO_RECOVERY_DELAY, draftAccount, draftStateCapacity, discardDraft, everydayCanCancel, feeAddress, feeLock, holdsAllKeys, loadAccount,
+  parseTestnetAddress, proposeCreate, proposeFeeTransfer, proposeGrantCancel, proposeRecoveryCancel, proposeRecoveryFinalize,
   proposeRecoveryInit, proposeRecoverySetup, proposeRotate, proposeSend, settlePendingCreate, stageRecoveryProposal,
   stageRecoverySetup, stageRotate, unstage, type AccountView,
 } from "../lib/wallet";
@@ -735,13 +735,32 @@ function Recovery({ live, rec, view }: { live: Live; rec: AccountRecord; view: A
     );
   }
 
+  const canCancel = everydayCanCancel(s);
   return (
     <div className="stack" data-testid="recovery-enabled">
       <p className="muted small prose">
         Recovery is enabled with a {s.recoveryDelay}-block delay (a demo value). Starting it generates new everyday
-        keys and has the recovery keys commit to them. In this layout only the recovery keys can cancel a pending
-        recovery.
+        keys and has the recovery keys commit to them.{" "}
+        {canCancel
+          ? "The everyday keys and the recovery keys can each cancel a pending recovery."
+          : "Only the recovery keys can cancel a pending recovery so far."}
       </p>
+      {!canCancel && (
+        <Callout tone="warn" title="The everyday keys cannot cancel a recovery yet">
+          <div className="stack">
+            <span>
+              If someone else obtained the recovery keys and started a recovery, the everyday keys could move funds out
+              but could not stop it. Granting the cancel permission is a second transaction because it cannot fit in
+              the one that enabled recovery.
+            </span>
+            <div>
+              <button type="button" className="btn primary" disabled={!!rec.staged || !!action.busy} data-testid="recovery-grant-cancel" onClick={() => run(SIGNING, () => approve(live, () => proposeGrantCancel(live, rec.localId, view)))}>
+                Review: let everyday keys cancel
+              </button>
+            </div>
+          </div>
+        </Callout>
+      )}
       <div>
         <button type="button" className="btn ghost" disabled={!!rec.staged || !!action.busy} data-testid="recovery-start" onClick={() => run("Generating new everyday keys", () => stageRecoveryProposal(rec.localId, view))}>
           Start a recovery
