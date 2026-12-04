@@ -1,0 +1,33 @@
+{
+  "site": "https://toastmanau.github.io/ckb-pqr-passkey/",
+  "build_id": "0.8.1+2dd159c012",
+  "browser": "Chromium (Playwright, headless)",
+  "started": "2026-12-04T02:17:47.641Z",
+  "finished": "2026-12-04T02:20:06.646Z",
+  "account_address": "ckt1qqjhmd7pn7zu5a2qc3s4zngctz64twwc7h0f8d3uxke3mrwkj0fjcpqpz8a7jpmr53azmej5zk6zuq943l20t6sxg93h2uzlz2lj9vaw34sqn6mlx0",
+  "public_view": "#/account/11fbe90763a47a2de65415b42e00b58fd4f5ea06416375705f12bf22b3ae8d60",
+  "fee_wallet_address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0wra5mjw5s9es70neywa7h5nqkswp6xxqqszek6",
+  "steps": [
+    {
+      "step": "fund the fee wallet (outside the page)",
+      "tx_hash": "0xcd8faece394d0b2597cec2e7bb81f5b49f6990d9f5d50236464c8436510784ee",
+      "confirmation": ""
+    },
+    {
+      "step": "create",
+      "tx_hash": "0x73bdef64131220bd81e8233a9587fbde04c59a2cecccd10424fc5ff20868d22d",
+      "confirmation": "Block 23271865"
+    },
+    {
+      "step": "deposit from the fee wallet",
+      "tx_hash": "0xb9c91a91bc807f7d9bdfaf5b343c2aa51228df0b5dabad63959969247046bd6d",
+      "confirmation": "Block 23271868"
+    },
+    {
+      "step": "spend with both post-quantum keys",
+      "tx_hash": "0x306363a449a58f3d2308b8e4399282ed0dc2f83553e0210a419e2cdfdab06672",
+      "confirmation": "Block 23271873, 1 confirmation(s) (node-reported)"
+    }
+  ],
+  "console_errors": []
+}

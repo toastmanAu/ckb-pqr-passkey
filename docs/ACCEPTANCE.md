@@ -188,8 +188,17 @@ node.
 Public URL: https://toastmanau.github.io/ckb-pqr-passkey/, published by
 `.github/workflows/pages.yml`. Checked once in headless Chromium on 2026-12-04: the
 site reports the manifest LIVE, offers the wallet after a vault is made, and its public
-account view shows the proof account at sequence 1 with no console errors. No
-transaction has been sent from the published site.
+account view shows the proof account at sequence 1 with no console errors.
+
+Through the published site (build `0.8.1+2dd159c012`, headless Chromium, script
+`apps/web-demo/e2e-live/testnet.spec.ts`, evidence `deploy/testnet-browser-proof.json`):
+vault, backup gate, CREATE in `0x73bdef64131220bd81e8233a9587fbde04c59a2cecccd10424fc5ff20868d22d`
+(block 23,271,865), a 300 CKB deposit from the page's fee wallet, and a 100 CKB SPEND
+signed in the page with both post-quantum keys in
+`0x306363a449a58f3d2308b8e4399282ed0dc2f83553e0210a419e2cdfdab06672` (block 23,271,873,
+28,031,931 cycles). No console errors. The fee wallet was funded from outside the page.
+Not done through the published site: rotation, recovery, restore from backup, the
+migration lab, any browser other than Chromium, any physical device.
 
 Not done: the other 13 verifier binaries, recovery and
 upgrade operations on testnet, migration evidence, a signed release.
