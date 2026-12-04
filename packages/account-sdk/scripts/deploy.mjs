@@ -149,10 +149,21 @@ async function provenFee(tx) {
   return inputs - tx.getOutputsCapacity();
 }
 
+// The next transaction picks its inputs from the indexer, which trails the chain. Until
+// the indexer has seen the committing block it still lists the cells just spent.
+async function indexed(blockNumber) {
+  for (let i = 0; i < 300; i++) {
+    const tip = await rpc("get_indexer_tip");
+    if (tip && BigInt(tip.block_number) >= BigInt(blockNumber)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  fail(`indexer has not reached block ${BigInt(blockNumber)}; rerun once it catches up`);
+}
+
 async function committed(hash) {
   for (let i = 0; i < 180; i++) {
     const s = await rpc("get_transaction", [hash]);
-    if (s?.tx_status?.status === "committed") return;
+    if (s?.tx_status?.status === "committed") return indexed(s.tx_status.block_number);
     if (s?.tx_status?.status === "rejected") fail(`transaction ${hash} rejected: ${s.tx_status.reason}`);
     if (opt["devnet-mine"]) await rpc("generate_block");
     else await new Promise((r) => setTimeout(r, 5000));

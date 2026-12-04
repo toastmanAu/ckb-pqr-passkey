@@ -11,12 +11,17 @@ domain="${2:?32-byte genesis hash hex}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$root/build/$label"
 target=riscv64imac-unknown-none-elf
+# Panic locations embed source paths. Map the two host-specific prefixes to fixed names
+# so the binaries, and therefore their code hashes, do not depend on who built them.
+# (Appended to the flags in .cargo/config.toml: cargo joins array values.)
+cargo_home="${CARGO_HOME:-$HOME/.cargo}"
 rm -rf "$out"; mkdir -p "$out"
 cd "$root"
 
 build() { # <package> <output name> [features]
   local pkg="$1" name="$2" feats="${3:-}"
   QA_NETWORK_DOMAIN="$domain" cargo build --locked --release --target "$target" -p "$pkg" \
+    --config "target.$target.rustflags=['--remap-path-prefix=$cargo_home=/cargo','--remap-path-prefix=$root=/src']" \
     ${feats:+--no-default-features --features "$feats"}
   cp "${CARGO_TARGET_DIR:-target}/$target/release/$pkg" "$out/$name"
 }
