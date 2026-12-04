@@ -54,7 +54,7 @@
     "https://testnet.ckb.dev",
     "https://testnet.ckbapp.dev"
   ],
-  "pages_url": null,
+  "pages_url": "https://toastmanau.github.io/ckb-pqr-passkey/",
   "source_commit": "446cd39157a45de30b919c0e114102f44fbff430",
   "code_lock": "burn",
   "deployed_at_tip": "0x1631861",
