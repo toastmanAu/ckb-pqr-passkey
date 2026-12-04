@@ -183,7 +183,15 @@ Proof run on testnet (`deploy/testnet-proof.json`, script
 
 After the rotation the node refused a spend signed with the replaced key (kernel exit
 87); a one-family spend was refused by the SDK before sending and was not sent to the
-node. Not done: a public Pages URL, the other 13 verifier binaries, recovery and
+node.
+
+Public URL: https://toastmanau.github.io/ckb-pqr-passkey/, published by
+`.github/workflows/pages.yml`. Checked once in headless Chromium on 2026-12-04: the
+site reports the manifest LIVE, offers the wallet after a vault is made, and its public
+account view shows the proof account at sequence 1 with no console errors. No
+transaction has been sent from the published site.
+
+Not done: the other 13 verifier binaries, recovery and
 upgrade operations on testnet, migration evidence, a signed release.
 
 **F02 NOT DONE.** No external audit. One internal adversarial review of the kernel

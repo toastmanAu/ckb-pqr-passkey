@@ -49,7 +49,10 @@ verifier sit in three code cells under a burned lock (secp256k1 with an all-zero
 hash): nobody can spend or replace them. `deploy/testnet.json` is the manifest;
 `deploy/testnet-proof.json` records a create, fund, spend, rotate and sweep run against
 it (`packages/account-sdk/testnet/proof.testnet.ts`). The other 13 verifier binaries are
-built and hash-pinned but not deployed. There is no public web URL yet.
+built and hash-pinned but not deployed.
+
+Web app: https://toastmanau.github.io/ckb-pqr-passkey/ (testnet only), published by
+`.github/workflows/pages.yml` from a main commit whose ci run passed.
 
 The command that was used (198,831 testnet CKB locked in the code cells):
 
