@@ -1,0 +1,60 @@
+{
+  "steps": [
+    {
+      "step": "create",
+      "tx_hash": "0x8525c98278e6533efc64a1cc3544eea40906a7709c22e4bd2f4aee4d9007d44b",
+      "block": 23273522,
+      "cycles": 29666848,
+      "bytes": 22774,
+      "fee_shannons": "27334"
+    },
+    {
+      "step": "policy-upgrade-enable-recovery",
+      "tx_hash": "0x00b19146465dbb6d709f7e5ac3c6df7bcb4b101253866d5a2680c2811f577934",
+      "block": 23273527,
+      "cycles": 51179522,
+      "bytes": 44849,
+      "fee_shannons": "53814"
+    },
+    {
+      "step": "policy-upgrade-grant-cancel",
+      "tx_hash": "0x5e2e727f2cd4c431b7f6acd58dc92bac9de2d88edc7cea3f464ed28b88212eae",
+      "block": 23273532,
+      "cycles": 51742853,
+      "bytes": 44797,
+      "fee_shannons": "53762"
+    },
+    {
+      "step": "recovery-init",
+      "tx_hash": "0x6a1838fe6a7243bf7185ee9604b797b40212e71e2a6ba86b92e4011783dcebee",
+      "block": 23273535,
+      "cycles": 29069259,
+      "bytes": 23384,
+      "fee_shannons": "28066"
+    },
+    {
+      "step": "recovery-cancel-by-everyday-keys",
+      "tx_hash": "0x7acd4f884825d49bdd09dc3c853e77fcb9ae9bd4a68b25d7a78584df7db21099",
+      "block": 23273540,
+      "cycles": 29392263,
+      "bytes": 23288,
+      "fee_shannons": "27951"
+    }
+  ],
+  "network": "ckb-testnet",
+  "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "deployment_tx": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+  "rpc": "https://testnet.ckb.dev",
+  "started": "2026-12-04T06:06:48.924Z",
+  "account": {
+    "accountId": "11e14763daa18cdf912784fdea04425102196c671a2c3706a17b162e804ec180",
+    "lockScript": "56000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c04210000000111e14763daa18cdf912784fdea04425102196c671a2c3706a17b162e804ec180",
+    "typeScript": "57000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c04220000000201acf7aa58c3b04daa52b8aee27f507cbb23db6ac7624d9c482934b1c6eff24f98"
+  },
+  "cancel_signed_by_slots": [
+    1,
+    2
+  ],
+  "finished": "2026-12-04T06:09:35.294Z",
+  "final_state_sequence": "4"
+}

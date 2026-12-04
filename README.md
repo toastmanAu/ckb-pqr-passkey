@@ -51,7 +51,9 @@ hash): nobody can spend or replace them. `deploy/testnet.json` is the manifest;
 it (`packages/account-sdk/testnet/proof.testnet.ts`);
 `deploy/testnet-upgrades-proof.json` records a policy upgrade, recovery (start, cancel,
 delayed finalize) and a verifier replacement
-(`packages/account-sdk/testnet/upgrades.testnet.ts`). The other 13 verifier binaries are
+(`packages/account-sdk/testnet/upgrades.testnet.ts`). `deploy/testnet-cancel-proof.json`
+records a recovery cancelled by the everyday keys
+(`packages/account-sdk/testnet/cancel.testnet.ts`). The other 13 verifier binaries are
 built and hash-pinned but not deployed.
 
 Web app: https://toastmanau.github.io/ckb-pqr-passkey/ (testnet only), published by

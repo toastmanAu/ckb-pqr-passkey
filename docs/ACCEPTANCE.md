@@ -246,6 +246,23 @@ not the old one. It does not show a change of verifier logic. Its cell holds
 54,102 CKB under the deploy key, not a burned lock, and is not in `deploy/testnet.json`;
 the account above stops working if that cell is spent.
 
+Recovery cancelled by the everyday keys on testnet (`deploy/testnet-cancel-proof.json`,
+script `packages/account-sdk/testnet/cancel.testnet.ts`), account
+`11e14763daa18cdf912784fdea04425102196c671a2c3706a17b162e804ec180`:
+
+| Step | Transaction | Block | Cycles |
+|---|---|---|---|
+| Create (2 PQ keys, no recovery) | `0x8525c98278e6533efc64a1cc3544eea40906a7709c22e4bd2f4aee4d9007d44b` | 23,273,522 | 29,666,848 |
+| Policy upgrade: enable recovery (2 recovery keys) | `0x00b19146465dbb6d709f7e5ac3c6df7bcb4b101253866d5a2680c2811f577934` | 23,273,527 | 51,179,522 |
+| Policy upgrade: everyday keys gain the cancel permission | `0x5e2e727f2cd4c431b7f6acd58dc92bac9de2d88edc7cea3f464ed28b88212eae` | 23,273,532 | 51,742,853 |
+| Recovery start (recovery keys) | `0x6a1838fe6a7243bf7185ee9604b797b40212e71e2a6ba86b92e4011783dcebee` | 23,273,535 | 29,069,259 |
+| Recovery cancel, signed by the everyday keys only | `0x7acd4f884825d49bdd09dc3c853e77fcb9ae9bd4a68b25d7a78584df7db21099` | 23,273,540 | 29,392,263 |
+
+The cancel transaction carries two valid proofs, from slots 1 and 2 (checked by reading
+it back from the node). Refused by the SDK before sending, never sent to the node: a
+creation whose keys already hold the cancel permission (error 38), and a recovery start
+signed by the everyday keys after the grant.
+
 Not done: the other 13 verifier binaries, an independently built second verifier,
 recovery or upgrades through the web app on testnet, migration evidence, a signed
 release.
