@@ -4,6 +4,10 @@ Every number here is copied from `benchmarks/raw/*.txt`, which `scripts/bench.sh
 regenerates from real runs. Nothing is estimated. Run of 2026-12-03T19:11:53Z, commit
 `4692d23`, rustc 1.95.0, Linux x86_64, Intel i7-14700KF (`raw/ENVIRONMENT.txt`).
 
+The binaries were rebuilt after this run with host paths remapped (`docs/PINS.md`). Their
+sizes are unchanged but their bytes are not, and these figures have not been regenerated
+on the new binaries.
+
 Limits that matter: the node's pool refuses a transaction above **70,000,000 cycles**
 (`max_tx_verify_cycles`, CKB v0.210.0 default) and the minimum fee rate is 1,000
 shannons per 1,000 bytes. The SDK pays 1,200.

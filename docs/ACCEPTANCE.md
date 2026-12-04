@@ -148,9 +148,12 @@ such, not as node results; no forgeable verifier is in the release set (the depl
 refuses it); benchmark and inventory panels show the measured dev-chain figures. Not
 browser-tested.
 
-**E04 PARTIAL.** Contract build reproducible across two paths on one machine; CI pinned
-by commit SHA; dependencies pinned exactly. Not done: a second host, an offline bundle,
-release signing, host migration test. CI has never run (nothing is pushed).
+**E04 PARTIAL.** Contract build reproduced on a second host: CI run 47233101528 rebuilt
+the 16 testnet binaries on a GitHub runner and they matched the recorded checksums (the
+first run did not; see `docs/PINS.md`). That run also passed the host, VM, ACVP and
+full-node jobs. CI pinned by commit SHA; dependencies pinned exactly. Not done: an
+offline bundle, release signing, host migration test. CI does not run the browser
+tests (`scripts/web-e2e.sh`).
 
 ## Gate F: release
 

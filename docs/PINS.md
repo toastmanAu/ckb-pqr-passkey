@@ -37,6 +37,12 @@ every network.
 
 `scripts/build-contracts.sh testnet <genesis>` was run twice on 2026-12-04: once in the
 working tree and once from `git archive HEAD` unpacked at a different path with a
-separate `CARGO_TARGET_DIR`. All 16 binaries were byte-identical. Not yet tested: a
-different machine, OS or a container. Until that is done, "reproducible" means
-"path-independent on one host".
+separate `CARGO_TARGET_DIR`. All 16 binaries were byte-identical.
+
+That test shared one cargo home and so missed a real defect: panic locations embedded
+the builder's `~/.cargo` path, and the first CI run produced 16 different binaries.
+Since commit `dd28017` the build script remaps that prefix to `/cargo`, and the testnet
+checksums changed with it. CI run 47233101528 (GitHub `ubuntu-24.04` runner, a different
+machine, user and home directory) rebuilt all 16 testnet binaries and they matched
+`deploy/testnet-binaries.SHA256SUMS` and `SHA512SUMS`. Not yet tested: a different OS
+or CPU architecture as the build host, or a build without network access.
