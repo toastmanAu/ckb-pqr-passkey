@@ -1,0 +1,60 @@
+{
+  "steps": [
+    {
+      "step": "create",
+      "tx_hash": "0xa193189627e9d9ac2cf72670ba221895c8d70832204989cc7260b89c0e2afeac",
+      "block": 23271542,
+      "cycles": 29958377,
+      "bytes": 22774,
+      "fee_shannons": "27334"
+    },
+    {
+      "step": "fund",
+      "tx_hash": "0xe17e6b215b6cd26b62294342df970c29db2029b00448b8a695669efb0eaf1d4e",
+      "block": 23271545,
+      "cycles": 1637206,
+      "bytes": 473,
+      "fee_shannons": "573"
+    },
+    {
+      "step": "spend",
+      "tx_hash": "0xfe882f90ecd9e5c4351953a4b9cf4756394ba1570626ebe7191614e71e8802d9",
+      "block": 23271549,
+      "cycles": 27469603,
+      "bytes": 22060,
+      "fee_shannons": "26477"
+    },
+    {
+      "step": "rotate",
+      "tx_hash": "0x3b2d33a1d58c193b05fb7e256788e51a2a82e172ed5f10180b73fd46fdf9ec1c",
+      "block": 23271553,
+      "cycles": 34886908,
+      "bytes": 28112,
+      "fee_shannons": "33740"
+    },
+    {
+      "step": "sweep",
+      "tx_hash": "0xcac6c78496aa1f6cf6ec6e858b48e18e0062fdd1f12c3d0225e318267cbfc32c",
+      "block": 23271556,
+      "cycles": 27252134,
+      "bytes": 21938,
+      "fee_shannons": "26331"
+    }
+  ],
+  "network": "ckb-testnet",
+  "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "deployment_tx": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+  "rpc": "https://testnet.ckb.dev",
+  "started": "2026-12-04T01:34:08.056Z",
+  "account": {
+    "accountId": "28ecd4f8355d88d0e929c81212381fcb4111ff0f0c6944e530540fd44155136f",
+    "lockScript": "56000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c04210000000128ecd4f8355d88d0e929c81212381fcb4111ff0f0c6944e530540fd44155136f",
+    "typeScript": "57000000100000003000000031000000257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c042200000002017436528558ae4c68d83eb213f17e706368488d14708d4f025e2a28e662a6da45"
+  },
+  "old_key_refusal": {
+    "tx_hash_never_accepted": "0xcac6c78496aa1f6cf6ec6e858b48e18e0062fdd1f12c3d0225e318267cbfc32c",
+    "node_error": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 87 on page https://nervosnetwork.github.io/ckb-script-error-codes/by-data-hash/257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c.html#87 })"
+  },
+  "finished": "2026-12-04T01:36:38.142Z",
+  "final_state_sequence": "1"
+}

@@ -110,7 +110,9 @@ finalize, fast and SHAKE suites on a node, anything on public testnet.
 **D01 PARTIAL.** SDK builds create, spend and every transition; 8 end-to-end tests on a
 real node (`packages/account-sdk/e2e/devnet.e2e.ts`). Deterministic vectors
 `vectors/v0.8.1/transcript.json` with an independent Python recomputation.
-Missing: "valid actual testnet transactions" (nothing is on testnet).
+Testnet transactions: `deploy/testnet-proof.json` (create, spend, rotate, a refused
+spend with the replaced key, sweep), built by the same SDK. Not run on testnet:
+recovery, policy upgrade, verifier upgrade.
 
 **D02 PARTIAL (local dev chain only).** In a real browser (Playwright, Chromium,
 `apps/web-demo/e2e/wallet.spec.ts`, run by `scripts/web-e2e.sh`): vault creation,
@@ -139,9 +141,10 @@ Not done: physical mobile devices, Safari/Firefox, an accessibility audit, keybo
 run, browser tests of the public account and inspector views.
 
 **E02 PARTIAL.** The app hashes the kernel and every listed verifier from the chain
-before enabling anything, and the production build with the UNDEPLOYED manifest is
-read-only (browser test). No mainnet switch exists. Not tested in a browser: RPC
-failover, custom RPC, CORS against public testnet endpoints.
+before enabling anything. Browser test: the production build loads the live manifest,
+verifies the code cells against `testnet.ckb.dev` and offers the wallet. No mainnet
+switch exists. Not tested in a browser: any transaction on testnet, RPC failover,
+custom RPC.
 
 **E03 PARTIAL.** Lab negative demos are local protocol-core checks and are labelled as
 such, not as node results; no forgeable verifier is in the release set (the deploy tool
@@ -157,11 +160,31 @@ tests (`scripts/web-e2e.sh`).
 
 ## Gate F: release
 
-**F01 NOT DONE.** Nothing is deployed to testnet and there is no public URL.
-`deploy/testnet.json` says UNDEPLOYED_DO_NOT_USE. To deploy:
-`QA_DEPLOY_KEY=<funded testnet key> node packages/account-sdk/scripts/deploy.mjs
---build build/testnet --rpc https://testnet.ckb.dev --lock burn` (dry run; add
-`--broadcast`). Default set needs about 199,000 testnet CKB.
+**F01 PARTIAL.** Contracts deployed to the public testnet on 2026-12-04 from commit
+`446cd39`: transaction `0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491`, block 23,271,521, outputs 0 to 2 (kernel, ML-DSA-65,
+SLH-DSA-SHA2-192s), 198,831 CKB, burned lock. Checked independently of the deploy tool:
+each cell's data equals the local `build/testnet` binary byte for byte and matches the
+recorded SHA-256 and SHA-512; the cells are live, have no type script, and their lock is
+secp256k1 with an all-zero key hash. Before sending, the binaries were rebuilt from a
+clean checkout and the kernel's compiled genesis hash was compared with block 0 of the
+network.
+
+Proof run on testnet (`deploy/testnet-proof.json`, script
+`packages/account-sdk/testnet/proof.testnet.ts`), account
+`28ecd4f8355d88d0e929c81212381fcb4111ff0f0c6944e530540fd44155136f`:
+
+| Step | Transaction | Block | Cycles |
+|---|---|---|---|
+| Create (2 PQ keys) | `0xa193189627e9d9ac2cf72670ba221895c8d70832204989cc7260b89c0e2afeac` | 23,271,542 | 29,958,377 |
+| Fund from a secp256k1 wallet | `0xe17e6b215b6cd26b62294342df970c29db2029b00448b8a695669efb0eaf1d4e` | 23,271,545 | 1,637,206 |
+| Spend 100 CKB, both families | `0xfe882f90ecd9e5c4351953a4b9cf4756394ba1570626ebe7191614e71e8802d9` | 23,271,549 | 27,469,603 |
+| Rotate the ML-DSA key | `0x3b2d33a1d58c193b05fb7e256788e51a2a82e172ed5f10180b73fd46fdf9ec1c` | 23,271,553 | 34,886,908 |
+| Sweep with the new key | `0xcac6c78496aa1f6cf6ec6e858b48e18e0062fdd1f12c3d0225e318267cbfc32c` | 23,271,556 | 27,252,134 |
+
+After the rotation the node refused a spend signed with the replaced key (kernel exit
+87); a one-family spend was refused by the SDK before sending and was not sent to the
+node. Not done: a public Pages URL, the other 13 verifier binaries, recovery and
+upgrade operations on testnet, migration evidence, a signed release.
 
 **F02 NOT DONE.** No external audit. One internal adversarial review of the kernel
 (2026-12-04) found a code-cache defect, fixed with regression tests in

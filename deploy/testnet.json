@@ -1,12 +1,62 @@
 {
   "schema_version": 1,
   "network": "ckb-testnet",
-  "status": "UNDEPLOYED_DO_NOT_USE",
-  "genesis_hash": null,
-  "kernel": null,
-  "verifiers": [],
-  "rpc_candidates": ["https://testnet.ckb.dev", "https://testnet.ckbapp.dev"],
+  "status": "LIVE",
+  "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "kernel": {
+    "name": "account-kernel",
+    "out_point": {
+      "tx_hash": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+      "index": 0
+    },
+    "data_hash": "0x257db7c19f85ca7540c461514d1858b555b9d8f5de93b63c35b31d8dd693d32c",
+    "sha512": "0xe13661b588d8b8731d1db5eebbf7f896e1bbcc5928e21a2c9699bb4a067a143b663fde566c062428ae57e9c042582a4181a02b2e3f4ea2051f84b9a8df96ea21",
+    "hash_type": "data2",
+    "size": 70312,
+    "abi": 2,
+    "profile": 1,
+    "algorithm": null,
+    "suite": null
+  },
+  "verifiers": [
+    {
+      "name": "verifier-mldsa65",
+      "out_point": {
+        "tx_hash": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+        "index": 1
+      },
+      "data_hash": "0x86abb223995a8a5fc9c51b9ab7a6a738f68a8d86aaa05f0b67719f8019197efb",
+      "sha512": "0x9babdeabdccbcdb9a9969f4c40f720f7cc92837da2db5fb7248ae8bd1140c2f04286642fd73d6109011e9142851e30b8c5f973a0b304345c0f256f6751607702",
+      "hash_type": "data2",
+      "size": 74408,
+      "abi": 2,
+      "profile": 1,
+      "algorithm": 258,
+      "suite": null
+    },
+    {
+      "name": "verifier-slhdsa-sha2-192s",
+      "out_point": {
+        "tx_hash": "0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491",
+        "index": 2
+      },
+      "data_hash": "0x5aa95edb0cd511f9df72a484f77e5cb753dd4bd53e1c7f067b3e77a6050d3ca4",
+      "sha512": "0x2085aeca215e8915492bad10030e2c2cfa6a6f9cd04893362e0101d333c121b2e46aa0ff8b2e44a1dbe8eb1bbf4ff03998cd52a2ce842ebe8495dadd2ad178c8",
+      "hash_type": "data2",
+      "size": 53928,
+      "abi": 2,
+      "profile": 1,
+      "algorithm": 513,
+      "suite": 3
+    }
+  ],
+  "rpc_candidates": [
+    "https://testnet.ckb.dev",
+    "https://testnet.ckbapp.dev"
+  ],
   "pages_url": null,
-  "source_commit": null,
-  "note": "Template only. Live mode must reject missing or unverified fields. Each deployed executable requires outpoint, CKB data hash, SHA512, hash type, ABI, algorithm/profile/suite support, source commit and verification evidence."
+  "source_commit": "446cd39157a45de30b919c0e114102f44fbff430",
+  "code_lock": "burn",
+  "deployed_at_tip": "0x1631861",
+  "note": "Testnet reference deployment. Unaudited. Not for mainnet or real funds."
 }

@@ -12,5 +12,5 @@
     "allowJs": true,
     "types": ["node"]
   },
-  "include": ["src", "e2e", "test"]
+  "include": ["src", "e2e", "test", "testnet"]
 }

@@ -43,9 +43,15 @@ equal `deploy/testnet-binaries.SHA256SUMS`.
 
 ## Deploying to testnet
 
-Nothing is deployed. `deploy/testnet.json` says `UNDEPLOYED_DO_NOT_USE` and the SDK and
-web app refuse live use until that changes. To deploy (about 199,000 testnet CKB for
-the default profile, locked in the code cells):
+Deployed on the CKB public testnet on 2026-12-04, from commit `446cd39`, in transaction
+`0x4c000f4794ac0b6399888464ef877393ecc2d00cfbf862fb8a7d16253e187491` (block 23,271,521). The kernel, the ML-DSA-65 verifier and the SLH-DSA-SHA2-192s
+verifier sit in three code cells under a burned lock (secp256k1 with an all-zero key
+hash): nobody can spend or replace them. `deploy/testnet.json` is the manifest;
+`deploy/testnet-proof.json` records a create, fund, spend, rotate and sweep run against
+it (`packages/account-sdk/testnet/proof.testnet.ts`). The other 13 verifier binaries are
+built and hash-pinned but not deployed. There is no public web URL yet.
+
+The command that was used (198,831 testnet CKB locked in the code cells):
 
 ```sh
 QA_DEPLOY_KEY=<funded testnet key> node packages/account-sdk/scripts/deploy.mjs \

@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Two servers: the devnet build (full flows against a local chain started by
- * scripts/e2e.sh) and the production build (must be read-only while the manifest
- * says UNDEPLOYED).
+ * scripts/web-e2e.sh) and the production build, which talks to the public testnet
+ * deployment in deploy/testnet.json.
  */
 export default defineConfig({
   testDir: "e2e",

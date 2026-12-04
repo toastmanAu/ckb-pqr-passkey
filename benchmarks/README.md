@@ -81,5 +81,6 @@ slhdsa-sha2-128s 41,640 · sha2-192s 53,928 · sha2-256s 53,928 (all 12 SLH-DSA 
 - Cycles for the SDK-built policy upgrade and recovery finalize (sizes and fees only).
 - The fast ("f") SLH-DSA suites and the SHAKE suites on a node: they are built and
   hash-pinned but not deployed in the test environment.
-- Anything on the public testnet: nothing is deployed there yet.
+- The public testnet as a benchmark. Cycles of the five testnet proof transactions are
+  in `deploy/testnet-proof.json`; they agree with the dev-chain figures to within 2%.
 - Browser and mobile timings (measured live by the web app, not recorded here).

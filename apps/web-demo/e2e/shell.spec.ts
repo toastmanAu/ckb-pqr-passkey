@@ -15,20 +15,19 @@ test("every route renders without console errors or horizontal overflow", async 
   expect(errors).toEqual([]);
 });
 
-test("production build is read-only while nothing is deployed", async ({ page }) => {
+test("production build uses the live testnet deployment", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("http://localhost:4174/#/");
   await expect(page.getByTestId("devnet-banner")).toHaveCount(0);
-  await expect(page.getByTestId("manifest-status")).toContainText(/UNDEPLOYED/i);
+  await expect(page.getByTestId("manifest-status")).toContainText(/LIVE/i);
   await page.goto("http://localhost:4174/#/wallet");
-  await expect(page.getByText("deployment unavailable").first()).toBeVisible();
-  // A vault can still be made, but nothing that needs the chain is offered.
   await page.getByLabel("Vault password", { exact: true }).fill("correct horse battery staple");
   await page.getByLabel("Repeat the password").fill("correct horse battery staple");
   await page.getByTestId("vault-create").click();
-  await expect(page.getByTestId("wallet-unavailable")).toBeVisible();
-  await expect(page.getByTestId("create-account")).toBeDisabled();
-  await expect(page.getByTestId("fee-balance-unavailable")).toBeVisible();
+  // The app verified the code cells against the public testnet and offers the wallet.
+  await expect(page.getByTestId("create-account")).toBeVisible();
+  await expect(page.getByTestId("wallet-unavailable")).toHaveCount(0);
+  await expect(page.getByTestId("fee-balance-unavailable")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
