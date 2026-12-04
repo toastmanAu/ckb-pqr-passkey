@@ -14,7 +14,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only a push to main of this repository counts. A pull request from a fork whose
+    # branch is also called main must never be published.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,7 +35,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.22.0
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: The committed WASM module matches its recorded hash
         run: cd packages/account-sdk/wasm && sha256sum -c qa_wasm_bg.wasm.sha256
