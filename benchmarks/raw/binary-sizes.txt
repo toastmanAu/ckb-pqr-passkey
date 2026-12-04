@@ -5,10 +5,10 @@
    70312 verifier-mldsa87
    37544 verifier-slhdsa-sha2-128f
    41640 verifier-slhdsa-sha2-128s
-   53928 verifier-slhdsa-sha2-192f
-   58024 verifier-slhdsa-sha2-192s
-   58024 verifier-slhdsa-sha2-256f
-   58024 verifier-slhdsa-sha2-256s
+   49832 verifier-slhdsa-sha2-192f
+   53928 verifier-slhdsa-sha2-192s
+   53928 verifier-slhdsa-sha2-256f
+   53928 verifier-slhdsa-sha2-256s
    29352 verifier-slhdsa-shake-128f
    33448 verifier-slhdsa-shake-128s
    29352 verifier-slhdsa-shake-192f

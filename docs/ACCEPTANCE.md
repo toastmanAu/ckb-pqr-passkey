@@ -161,7 +161,7 @@ tests (`scripts/web-e2e.sh`).
 `deploy/testnet.json` says UNDEPLOYED_DO_NOT_USE. To deploy:
 `QA_DEPLOY_KEY=<funded testnet key> node packages/account-sdk/scripts/deploy.mjs
 --build build/testnet --rpc https://testnet.ckb.dev --lock burn` (dry run; add
-`--broadcast`). Default set needs about 203,000 testnet CKB.
+`--broadcast`). Default set needs about 199,000 testnet CKB.
 
 **F02 NOT DONE.** No external audit. One internal adversarial review of the kernel
 (2026-12-04) found a code-cache defect, fixed with regression tests in

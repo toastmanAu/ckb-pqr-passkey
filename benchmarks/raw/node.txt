@@ -1,11 +1,11 @@
-NODE balanced create: cycles=30301466 tx_bytes=22774
-NODE balanced spend: cycles=28258185 tx_bytes=21938
-NODE balanced rotate ML-DSA (3 proofs): Ok(35536890) tx_bytes=28112
-NODE balanced rotate SLH-DSA (3 proofs): Ok(45831197) tx_bytes=39073
-NODE balanced rotate both (4 proofs): Ok(51125306) tx_bytes=44347
-NODE balanced rotate ML-DSA committed: cycles=35536890
-NODE init in block 28; finalize (delay 6) first admitted at tip 31
-NODE finalize committed in block 35: cycles=3993671
+NODE balanced create: cycles=29583164 tx_bytes=22774
+NODE balanced spend: cycles=27182190 tx_bytes=21938
+NODE balanced rotate ML-DSA (3 proofs): Ok(35232428) tx_bytes=28112
+NODE balanced rotate SLH-DSA (3 proofs): Ok(44880847) tx_bytes=39073
+NODE balanced rotate both (4 proofs): Ok(50504086) tx_bytes=44347
+NODE balanced rotate ML-DSA committed: cycles=35232428
+NODE init in block 29; finalize (delay 6) first admitted at tip 32
+NODE finalize committed in block 36: cycles=3994870
 create: 22774 bytes, fee 27334, state capacity 695 CKB
 spend: 22060 bytes, fee 26477
 rotate: 28112 bytes, fee 33740

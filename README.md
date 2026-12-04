@@ -44,7 +44,7 @@ equal `deploy/testnet-binaries.SHA256SUMS`.
 ## Deploying to testnet
 
 Nothing is deployed. `deploy/testnet.json` says `UNDEPLOYED_DO_NOT_USE` and the SDK and
-web app refuse live use until that changes. To deploy (about 203,000 testnet CKB for
+web app refuse live use until that changes. To deploy (about 199,000 testnet CKB for
 the default profile, locked in the code cells):
 
 ```sh
